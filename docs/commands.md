@@ -849,8 +849,9 @@ cf sid 52531875
 cf race [<specifier>...]
 ```
 
-Prepares a contest: if it has not started, `cf` counts down; then it opens the
-dashboard and problem pages in the browser and parses all samples.
+If the contest has not started, `cf` counts down. After the start, it opens the
+contest and problems pages in the browser and downloads samples and Markdown
+statements to each problem's directory, using the same filenames as `cf statement`.
 
 ```plain
 cf race 1136

@@ -69,7 +69,7 @@ Let's simulate a competition.
 
 To start competing the contest 1136!
 
-If the contest has not started yet, `cf` will count down. If the contest have started or the countdown ends, `cf` will use the default browser to open dashboard's page and problems' page, and fetch all samples to the local.
+If the contest has not started yet, `cf` will count down. Once the contest starts, `cf` opens the contest and problems pages in the default browser and downloads the samples and statements to each problem's directory.
 
  `cf sync 1136` or `cf sync 1136a`
 
@@ -319,7 +319,7 @@ Examples:
   cf detail            Print the details of the last submission.
   cf race 1136         If the contest 1136 has not started yet, it will
                        countdown. When the countdown ends, it will open all
-                       problems' pages and parse samples.
+                       problems' pages and download samples and statements.
   cf pull 100          Pull all your submissions of contest 100 into
                        "./<problem-id>/<contest-id><problem-id>.<ext>".
   cf pull 100 a        Pull your submissions of problem "a" of contest 100
