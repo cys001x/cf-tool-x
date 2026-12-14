@@ -1,0 +1,127 @@
+README.md
+  195c45a3b7c33e26 103
+cmd/repl.go
+  624c4fb6af876905 21,573-579,585-649
+README_zh_CN.md
+  195c45a3b7c33e26 93
+cmd/test.go
+  195c45a3b7c33e26 171
+cmd/args.go
+  624c4fb6af876905 18
+cf.go
+  195c45a3b7c33e26 57
+cmd/cmd.go
+  195c45a3b7c33e26 152,173,200-201
+docs/commands.md
+  195c45a3b7c33e26 217
+client/submit.go
+  195c45a3b7c33e26 26
+cmd/repl_test.go
+  624c4fb6af876905 413-473
+cmd/practice_test.go
+  195c45a3b7c33e26 413
+cmd/submit.go
+  195c45a3b7c33e26 19,32,34
+client/submit_lang_test.go
+  195c45a3b7c33e26 1-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "7d015ffe0c4da0119bb4383255c65ea7c862214a",
+  "prompts": {
+    "195c45a3b7c33e26": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d64b72e2-5bbe-48bd-a951-511cc46a0ea0",
+        "model": "deepseek-flash"
+      },
+      "human_author": null,
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 72,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "cmd/practice_test.go": {
+          "accepted_lines": 1
+        },
+        "cmd/submit.go": {
+          "accepted_lines": 3
+        },
+        "docs/commands.md": {
+          "accepted_lines": 2
+        },
+        "cf.go": {
+          "accepted_lines": 1
+        },
+        "cmd/repl_test.go": {
+          "accepted_lines": 2
+        },
+        "cmd/test.go": {
+          "accepted_lines": 1
+        },
+        "client/submit.go": {
+          "accepted_lines": 2
+        },
+        "client/submit_lang_test.go": {
+          "accepted_lines": 51
+        },
+        "README_zh_CN.md": {
+          "accepted_lines": 2
+        },
+        "cmd/cmd.go": {
+          "accepted_lines": 5
+        },
+        "README.md": {
+          "accepted_lines": 2
+        }
+      }
+    },
+    "624c4fb6af876905": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2169bf77-d8f9-478c-9c5f-97093d2cc84e",
+        "model": "deepseek-flash"
+      },
+      "human_author": "cys",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 363,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "cmd/submit.go": {
+          "accepted_lines": 5
+        },
+        "README_zh_CN.md": {
+          "accepted_lines": 9
+        },
+        "cmd/repl_test.go": {
+          "accepted_lines": 62
+        },
+        "README.md": {
+          "accepted_lines": 12
+        },
+        "docs/commands.md": {
+          "accepted_lines": 17
+        },
+        "cmd/args.go": {
+          "accepted_lines": 2
+        },
+        "client/submit.go": {
+          "accepted_lines": 80
+        },
+        "cmd/repl.go": {
+          "accepted_lines": 150
+        },
+        "cf.go": {
+          "accepted_lines": 9
+        },
+        "cmd/cmd.go": {
+          "accepted_lines": 17
+        }
+      }
+    }
+  }
+}
