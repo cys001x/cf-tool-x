@@ -3,7 +3,9 @@ package client
 import (
 	"errors"
 	"fmt"
+	"html"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -11,7 +13,81 @@ import (
 	"github.com/cys001x/cf-tool-x/util"
 
 	"github.com/fatih/color"
+	"golang.org/x/term"
 )
+
+// LangOption is one language offered by the submit page of a contest.
+type LangOption struct {
+	ID   string
+	Name string
+}
+
+var langSelectReg = regexp.MustCompile(`<select[^>]*name="programTypeId"[\s\S]*?</select>`)
+var langOptionReg = regexp.MustCompile(`<option value="(\d+)"[\s\S]*?>([\s\S]*?)</option>`)
+
+// findLanguageOptions returns the languages the contest accepts. A contest
+// that restricts languages (Kotlin Heroes, for example) offers only those, so
+// the template language may be missing.
+func findLanguageOptions(body []byte) (options []LangOption) {
+	block := langSelectReg.Find(body)
+	if block == nil {
+		return nil
+	}
+	for _, m := range langOptionReg.FindAllSubmatch(block, -1) {
+		name := strings.TrimSpace(html.UnescapeString(string(m[2])))
+		if name == "" {
+			continue
+		}
+		options = append(options, LangOption{ID: string(m[1]), Name: name})
+	}
+	return
+}
+
+func langName(id string) string {
+	if name, ok := Langs[id]; ok {
+		return name
+	}
+	return "unknown language"
+}
+
+func languageIDs(options []LangOption) (ids []string) {
+	for _, option := range options {
+		ids = append(ids, option.ID+" "+option.Name)
+	}
+	return
+}
+
+// resolveLanguage checks the template language against the contest's language
+// list. With an explicit choice it fails when the id is not offered; otherwise
+// an interactive terminal gets a picker and a background job gets an error
+// that lists the available ids.
+func resolveLanguage(body []byte, langID string, explicit bool) (string, error) {
+	options := findLanguageOptions(body)
+	if len(options) == 0 {
+		return langID, nil
+	}
+	offered := false
+	for _, option := range options {
+		if option.ID == langID {
+			offered = true
+			break
+		}
+	}
+	if offered {
+		return langID, nil
+	}
+
+	if !explicit && term.IsTerminal(int(os.Stdin.Fd())) {
+		color.Yellow("Language %v (%v) is not offered for this contest.", langID, langName(langID))
+		for i, option := range options {
+			fmt.Printf("%3v: %v %v\n", i, option.ID, option.Name)
+		}
+		return options[util.ChooseIndex(len(options))].ID, nil
+	}
+
+	return "", fmt.Errorf("Language %v (%v) is not offered for this contest. Available: %v. Choose one with -l <id>",
+		langID, langName(langID), strings.Join(languageIDs(options), ", "))
+}
 
 func findErrorMessage(body []byte) (string, error) {
 	reg := regexp.MustCompile(`error[a-zA-Z_\-\ ]*">(.*?)</span>`)
@@ -23,7 +99,7 @@ func findErrorMessage(body []byte) (string, error) {
 }
 
 // Submit submit (block while pending)
-func (c *Client) Submit(info Info, langID, source string) (err error) {
+func (c *Client) Submit(info Info, langID string, langExplicit bool, source string) (err error) {
 	color.Cyan("Submit " + info.Hint())
 
 	URL, err := info.SubmitURL(c.host)
@@ -42,6 +118,10 @@ func (c *Client) Submit(info Info, langID, source string) (err error) {
 	}
 
 	fmt.Printf("Current user: %v\n", handle)
+
+	if langID, err = resolveLanguage(body, langID, langExplicit); err != nil {
+		return
+	}
 
 	csrf, err := findCsrf(body)
 	if err != nil {

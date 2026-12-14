@@ -54,7 +54,7 @@ If you want to compete, the best command is "cf race"
 Usage:
   cf
   cf config
-  cf submit [-f <file>] [<specifier>...]
+  cf submit [-f <file>] [-l <id>] [<specifier>...]
   cf list [<specifier>...]
   cf ncontests
   cf futureContests
@@ -92,6 +92,10 @@ Options:
   -d <dir>, --dir <dir>
                        Path to directory containing sample files for cf test.
                        Download file Path.
+  -l <id>, --lang <id>
+                       Language id to submit with. Overrides the template
+                       language; a contest may only accept some languages.
+                       The submit page lists the valid ids.
   <specifier>          Any useful text. E.g.
                        "https://codeforces.com/contest/100",
                        "https://codeforces.com/contest/180/problem/A",
@@ -132,6 +136,9 @@ Examples:
   cf submit -f a.cpp 100 a
   cf submit contest 100 a
   cf submit gym 100001 a
+  cf submit -l 88 -f a.kt 1958e
+                       Submit with language id 88 (Kotlin) to a contest that
+                       only accepts that language.
   cf submit 1136a      Print the link right after submitting, and when the
                        verdict is not accepted, print the failed tests and
                        save them as <problem-id>_inK.txt/<problem-id>_ansK.txt

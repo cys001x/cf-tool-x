@@ -168,7 +168,7 @@ func Test() (err error) {
 	if len(samples) == 0 {
 		return errors.New("Cannot find any sample file " + Args.Dir)
 	}
-	filename, index, err := getOneCode(Args.File, Args.Dir, cfg.Template)
+	filename, index, err := getOneCode(Args.File, Args.Dir, Args.Info.Path(), cfg.Template)
 	if err != nil {
 		return
 	}

@@ -410,7 +410,7 @@ func TestPracticeSpecifierCodeLookup(t *testing.T) {
 	defer func() { Args = oldArgs }()
 
 	templates := []config.CodeTemplate{{Suffix: []string{"cpp"}, Lang: "g++17"}}
-	name, index, err := getOneCode("", "", templates)
+	name, index, err := getOneCode("", "", Args.Info.Path(), templates)
 	if err != nil {
 		t.Fatal(err)
 	}

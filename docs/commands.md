@@ -214,7 +214,10 @@ every sample passes), and other commands print `finished in <time>`. Colors of
 the job's own output are preserved.
 
 `config` and `upgrade` prompt for input and keep running in the foreground
-with the TUI suspended. A trailing `&` forces any command into the background
+with the TUI suspended. `submit` and `test` also keep the terminal when they
+would ask which code file or language to use. A background `submit` whose
+template language is not offered by the contest fails with the valid ids;
+pass one with `-l <id>`. A trailing `&` forces any command into the background
 queue, for example `sync 1136 &`; keep the `&` off commands that need
 keyboard input. Leaving the shell (`q`, Ctrl-C, or Ctrl-D) kills every running
 job and drops the queue: background work does not outlive the shell. If the
@@ -735,16 +738,27 @@ work.
 ### cf submit
 
 ```
-cf submit [-f <file>] [<specifier>...]
+cf submit [-f <file>] [-l <id>] [<specifier>...]
 ```
 
 Submits code. `-f` selects the file; without it, `cf` looks for a file whose
 extension matches a configured template. The contest and problem are detected
 from the current directory or from the specifier.
 
+The language id comes from the template. Some contests (Kotlin Heroes, for
+example) only accept a few languages; `cf` compares the template language with
+the submit page's language list:
+
+- If the language is offered, the submission proceeds.
+- On a terminal, an unavailable language prints the offered ids and asks you
+  to choose one.
+- In a background job (no terminal), the command fails with the list of
+  available ids. Pick one with `-l <id>`, for example `cf submit -l 88 -f a.kt`.
+
 ```plain
 cf submit
 cf submit -f a.cpp 1136a
+cf submit -l 88 -f a.kt 1958e   # Kotlin-only contest
 ```
 
 ### cf watch

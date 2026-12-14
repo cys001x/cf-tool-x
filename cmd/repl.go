@@ -18,6 +18,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/cys001x/cf-tool-x/config"
 	"github.com/fatih/color"
 	"github.com/mattn/go-runewidth"
 	"github.com/mitchellh/go-homedir"
@@ -569,9 +570,83 @@ func (m *replModel) submit() tea.Cmd {
 		if err != nil {
 			return tea.Sequence(echo, tea.Println(color.RedString(err.Error())))
 		}
+		// A command that must ask which file or language to use keeps the
+		// terminal; a background job has no stdin to answer the prompt.
+		if !forceBackground && replCommandNeedsInput(argv) {
+			return tea.Sequence(echo,
+				tea.Println(replDimStyle.Render("This command asks for a file or language, so it runs in the foreground.")),
+				m.runExternal(argv))
+		}
 		return tea.Sequence(echo, m.enqueueJob(argv))
 	}
 	return tea.Sequence(echo, m.runExternal(args))
+}
+
+// replCodeArgs extracts the code file, the sample directory and the specifiers
+// from a submit/test command line.
+func replCodeArgs(args []string) (file, dir string, specifiers []string) {
+	suffixes := map[string]bool{}
+	for _, template := range config.Instance.Template {
+		for _, suffix := range template.Suffix {
+			suffixes[strings.ToLower(strings.TrimPrefix(suffix, "."))] = true
+		}
+	}
+	for i := 1; i < len(args); i++ {
+		switch args[i] {
+		case "-f", "--file":
+			if i+1 < len(args) {
+				file = args[i+1]
+				i++
+			}
+		case "-d", "--dir":
+			if i+1 < len(args) {
+				dir = args[i+1]
+				i++
+			}
+		default:
+			token := args[i]
+			if strings.HasPrefix(token, "-") {
+				continue
+			}
+			if file == "" && suffixes[strings.ToLower(strings.TrimPrefix(filepath.Ext(token), "."))] {
+				file = token
+				continue
+			}
+			specifiers = append(specifiers, token)
+		}
+	}
+	return
+}
+
+// replCommandNeedsInput reports whether submit/test would ask the user to pick
+// a code file or a language. Those prompts read stdin, which a job does not
+// have.
+func replCommandNeedsInput(args []string) bool {
+	command := strings.ToLower(args[0])
+	if command != "submit" && command != "test" {
+		return false
+	}
+	file, dirFlag, specifiers := replCodeArgs(args)
+	wd, err := os.Getwd()
+	if err != nil {
+		return false
+	}
+	info, err := infoFromSpecifiers(specifiers, wd)
+	if err != nil {
+		return false
+	}
+	dir := ""
+	if command == "test" {
+		dir = dirFlag
+		if dir == "" {
+			dir = info.Path()
+		}
+	}
+	codes, err := getCode(file, dir, info.Path(), config.Instance.Template)
+	if err != nil || len(codes) == 0 {
+		return false
+	}
+	return len(codes) > 1 || len(codes[0].Index) > 1
 }
 
 // stripBackgroundFlag removes a trailing "&" argument, which forces a command

@@ -100,7 +100,10 @@ once their lines are prefixed with the command; a single job's output is
 printed as-is. The summary line reflects the command: `cf submit` reports the
 verdict (Accepted green, Wrong answer blue, other verdicts red) and `cf test`
 reports how many samples passed, failed, or all passed in green. `config` and `upgrade` need the terminal and still run in the
-foreground; append `&` to force any other command into the background queue.
+foreground; `submit` and `test` do too when they must ask which code file or
+language to use. A background `submit` whose template language is not offered
+by the contest fails with the valid ids; choose one with `-l <id>`.
+Append `&` to force any other command into the background queue.
 Leaving the shell kills every running job. Tab completes commands and their
 arguments (`db`, `watch`, `pull`, `clone`, `completion`); Up/Down recall the
 command history, which is saved in `~/.cf/history`, and Ctrl-R searches it.
@@ -195,7 +198,7 @@ If you want to compete, the best command is "cf race"
 Usage:
   cf
   cf config
-  cf submit [-f <file>] [<specifier>...]
+  cf submit [-f <file>] [-l <id>] [<specifier>...]
   cf list [<specifier>...]
   cf ncontests
   cf futureContests
@@ -233,6 +236,10 @@ Options:
   -d <dir>, --dir <dir>
                        Path to directory containing sample files for cf test.
                        Download file Path.
+  -l <id>, --lang <id>
+                       Language id to submit with. Overrides the template
+                       language; a contest may only accept some languages.
+                       The submit page lists the valid ids.
   <specifier>          Any useful text. E.g.
                        "https://codeforces.com/contest/100",
                        "https://codeforces.com/contest/180/problem/A",
@@ -273,6 +280,9 @@ Examples:
   cf submit -f a.cpp 100 a
   cf submit contest 100 a
   cf submit gym 100001 a
+  cf submit -l 88 -f a.kt 1958e
+                       Submit with language id 88 (Kotlin) to a contest that
+                       only accepts that language.
   cf submit 1136a      Print the link right after submitting, and when the
                        verdict is not accepted, print the failed tests and
                        save them as <problem-id>_inK.txt/<problem-id>_ansK.txt

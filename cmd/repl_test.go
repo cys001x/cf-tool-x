@@ -8,6 +8,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/cys001x/cf-tool-x/config"
 )
 
 func newTestReplModel(t *testing.T) *replModel {
@@ -407,5 +408,66 @@ func TestReplJobOutputIsBufferedInOrder(t *testing.T) {
 	}
 	if m.flushJobOutput() != nil {
 		t.Fatal("flushJobOutput must return nil for an empty buffer")
+	}
+}
+
+func TestReplCodeArgs(t *testing.T) {
+	initTestConfig(t)
+	config.Instance.Template = []config.CodeTemplate{{Suffix: []string{"cpp"}, Lang: "89"}}
+
+	file, dir, specs := replCodeArgs([]string{"submit", "-f", "a.cpp", "-d", "/samples", "1136a", "gym", "100001"})
+	if file != "a.cpp" || dir != "/samples" || len(specs) != 3 {
+		t.Fatalf("replCodeArgs = %q, %q, %v", file, dir, specs)
+	}
+
+	file, _, specs = replCodeArgs([]string{"submit", "a.cpp", "1136a"})
+	if file != "a.cpp" || len(specs) != 1 || specs[0] != "1136a" {
+		t.Fatalf("bare file = %q, %v", file, specs)
+	}
+
+	file, _, specs = replCodeArgs([]string{"submit", "1136a"})
+	if file != "" || len(specs) != 1 {
+		t.Fatalf("specifier only = %q, %v", file, specs)
+	}
+}
+
+func TestReplCommandNeedsInput(t *testing.T) {
+	work := t.TempDir()
+	t.Chdir(work)
+	initTestConfig(t)
+	config.Instance.Template = []config.CodeTemplate{{Suffix: []string{"cpp"}, Lang: "89"}, {Suffix: []string{"cpp"}, Lang: "91"}}
+
+	dir := filepath.Join(work, "cf", "contest", "1136", "a")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "1136a.cpp"), []byte("x"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// One file but two templates with the cpp suffix: the language prompt is
+	// unavoidable, so submit/test must keep the terminal.
+	if !replCommandNeedsInput([]string{"submit", "1136a"}) {
+		t.Fatal("ambiguous language must keep the terminal")
+	}
+	if !replCommandNeedsInput([]string{"test", "1136a"}) {
+		t.Fatal("test with ambiguous language must keep the terminal")
+	}
+
+	// A second code file adds the file prompt.
+	if err := os.WriteFile(filepath.Join(dir, "b.cpp"), []byte("x"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if !replCommandNeedsInput([]string{"submit", "1136a"}) {
+		t.Fatal("multiple files must keep the terminal")
+	}
+
+	// An explicit file removes both choices.
+	config.Instance.Template = []config.CodeTemplate{{Suffix: []string{"cpp"}, Lang: "89"}}
+	if replCommandNeedsInput([]string{"submit", "-f", filepath.Join(dir, "1136a.cpp"), "1136a"}) {
+		t.Fatal("explicit file with one template must run in the background")
+	}
+	if replCommandNeedsInput([]string{"getTag", "1136a"}) {
+		t.Fatal("other commands must not be affected")
 	}
 }

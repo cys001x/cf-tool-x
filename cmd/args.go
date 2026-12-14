@@ -15,6 +15,7 @@ import (
 type ParsedArgs struct {
 	Info         client.Info
 	File         string
+	Lang         string   `docopt:"--lang"`
 	Dir          string   `docopt:"--dir"`
 	Specifier    []string `docopt:"<specifier>"`
 	Alias        string   `docopt:"<alias>"`

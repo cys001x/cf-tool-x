@@ -90,7 +90,9 @@ shell 打开时，还可以直接输入其它 cf 命令（省去 `cf`，例如 `
 任务输出按原始顺序打印（每批最多延迟 1 秒）；多个任务同时运行时每行带命令前缀，只跑一个任务时不加前缀。
 底部 `Jobs 2/5 · ...` 一行显示正在运行的命令和已用时间。完成提示按命令区分：`cf submit`
 显示判定结果（Accepted 绿色、Wrong answer 蓝色、其它判定红色），`cf test` 显示通过/失败样例数，
-全部通过为绿色。`config` 和 `upgrade` 需要终端输入，仍在前台运行；其它命令可加 `&` 强制进入后台
+全部通过为绿色。`config` 和 `upgrade` 需要终端输入，仍在前台运行；`submit` 和 `test`
+需要选择代码文件或语言时也在前台运行。后台 `submit` 遇到模板语言不在比赛可选列表时会报错并
+列出可用 ID，用 `-l <id>` 指定。其它命令可加 `&` 强制进入后台
 队列。离开 shell 时会杀掉所有正在运行的任务。Tab 补全命令和参数（`db`、`watch`、`pull`、
 `clone`、`completion`），上下方向键翻历史命令，Ctrl-R 搜索历史，历史保存在 `~/.cf/history`。
 按 Enter 空行只刷新计时行，Ctrl-C 或 Ctrl-D 离开并让计时器继续在后台计时。
@@ -169,7 +171,7 @@ SQL，加 `--write` 才允许修改数据。每道题还会根据事件推导出
 支持的命令:
   cf
   cf config
-  cf submit [-f <file>] [<specifier>...]
+  cf submit [-f <file>] [-l <id>] [<specifier>...]
   cf list [<specifier>...]
   cf ncontests
   cf futureContests
@@ -207,6 +209,9 @@ SQL，加 `--write` 才允许修改数据。每道题还会根据事件推导出
   -d <dir>, --dir <dir>
                        样例文件所在目录路径，用于 cf test。
                        文件下载路径
+  -l <id>, --lang <id>
+                       提交时使用的语言 ID，覆盖模板里的语言；部分比赛只
+                       接受少数语言，提交页会列出可用 ID。
   <specifier>          任何有用的文本，例如
                        "https://codeforces.com/contest/100"、
                        "https://codeforces.com/contest/180/problem/A"、
@@ -243,6 +248,8 @@ SQL，加 `--write` 才允许修改数据。每道题还会根据事件推导出
   cf submit -f a.cpp 100 a
   cf submit contest 100 a
   cf submit gym 100001 a
+  cf submit -l 88 -f a.kt 1958e
+                       用语言 ID 88（Kotlin）提交到只接受该语言的比赛。
   cf list              列出当前比赛的题目通过、时限等信息。
   cf list 1119         
   cf ncontests         列出最近 20 场已结束比赛的链接、div 等级和名字。

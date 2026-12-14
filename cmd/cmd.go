@@ -149,7 +149,7 @@ type CodeList struct {
 	Index []int
 }
 
-func getCode(filename, dir string, templates []config.CodeTemplate) (codes []CodeList, err error) {
+func getCode(filename, dir, infoPath string, templates []config.CodeTemplate) (codes []CodeList, err error) {
 	mp := make(map[string][]int)
 	for i, temp := range templates {
 		suffixMap := map[string]bool{}
@@ -170,7 +170,7 @@ func getCode(filename, dir string, templates []config.CodeTemplate) (codes []Cod
 		return nil, fmt.Errorf("%v can not match any template. You could add a new template by `cf config`", filename)
 	}
 
-	scanDirs := [3]string{dir, Args.Info.Path(), ""}
+	scanDirs := [3]string{dir, infoPath, ""}
 	wd, err := os.Getwd()
 	if err == nil {
 		scanDirs[2] = wd
@@ -197,8 +197,8 @@ func getCode(filename, dir string, templates []config.CodeTemplate) (codes []Cod
 	return nil, nil
 }
 
-func getOneCode(filename, dir string, templates []config.CodeTemplate) (name string, index int, err error) {
-	codes, err := getCode(filename, dir, templates)
+func getOneCode(filename, dir, infoPath string, templates []config.CodeTemplate) (name string, index int, err error) {
+	codes, err := getCode(filename, dir, infoPath, templates)
 	if err != nil {
 		return
 	}
