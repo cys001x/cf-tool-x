@@ -20,7 +20,8 @@ func Race() (err error) {
 	if err != nil {
 		return
 	}
-	time.Sleep(1)
+	// Give the contest page a moment to open right after the countdown.
+	time.Sleep(time.Second)
 	URL, err := info.ProblemSetURL(cfg.Host)
 	if err != nil {
 		return
