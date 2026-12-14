@@ -348,6 +348,8 @@ Script in template:
 	err := cmd.Eval(opts)
 	if err != nil {
 		color.Red(err.Error())
+		color.Unset()
+		os.Exit(1)
 	}
 	color.Unset()
 }
