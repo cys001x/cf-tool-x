@@ -1,0 +1,30 @@
+cf.go
+  624c4fb6af876905 18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "3f24dd7ef3e02cb740edf21ab71c5e90cd997c1b",
+  "prompts": {
+    "624c4fb6af876905": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2169bf77-d8f9-478c-9c5f-97093d2cc84e",
+        "model": "deepseek-flash"
+      },
+      "human_author": "cys",
+      "messages": [],
+      "total_additions": 1,
+      "total_deletions": 1,
+      "accepted_lines": 1,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "cf.go": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        }
+      }
+    }
+  }
+}
