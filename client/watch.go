@@ -12,8 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cys001x/cf-tool-x/util"
-
 	"github.com/PuerkitoBio/goquery"
 	"github.com/fatih/color"
 	ansi "github.com/k0kubun/go-ansi"
@@ -189,11 +187,14 @@ func findCfOffset(body []byte) (string, error) {
 	return string(tmp[1]), nil
 }
 
+// ErrNoSubmission reports a submission list that exists but has no rows.
+var ErrNoSubmission = errors.New("Cannot find any submission")
+
 func findSubmission(body []byte, n int) ([][]byte, error) {
 	reg := regexp.MustCompile(`data-submission-id=['"]\d[\s\S]+?</tr>`)
 	tmp := reg.FindAll(body, n)
 	if tmp == nil {
-		return nil, errors.New("Cannot find any submission")
+		return nil, ErrNoSubmission
 	}
 	return tmp, nil
 }
@@ -276,7 +277,7 @@ func parseSubmission(body []byte, cfOffset string) (ret Submission, err error) {
 }
 
 func (c *Client) getSubmissions(URL string, n int) (submissions []Submission, err error) {
-	body, err := util.GetBody(c.client, URL)
+	body, err := fetchBody(c.client, URL)
 	if err != nil {
 		return
 	}
@@ -295,14 +296,19 @@ func (c *Client) getSubmissions(URL string, n int) (submissions []Submission, er
 		return
 	}
 
+	parsed := 0
 	for _, submissionBody := range submissionsBody {
 		if submission, err := parseSubmission(submissionBody, cfOffset); err == nil {
 			submissions = append(submissions, submission)
+			parsed++
 		}
 	}
 
+	if parsed == 0 && len(submissionsBody) > 0 {
+		return nil, errors.New("Cannot parse any submission")
+	}
 	if len(submissions) < 1 {
-		return nil, errors.New("Cannot find any submission")
+		return nil, ErrNoSubmission
 	}
 
 	return

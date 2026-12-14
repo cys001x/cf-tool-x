@@ -57,13 +57,21 @@ func Sync() (err error) {
 		problems, latest, e = cln.Sync(info)
 		return
 	}
-	if err = work(); err != nil {
-		if err = loginAgain(cln, err); err == nil {
-			err = work()
+	syncErr := work()
+	if syncErr != nil && errors.Is(syncErr, client.ErrNotLogged) {
+		if loginErr := loginAgain(cln, syncErr); loginErr != nil {
+			return loginErr
+		}
+		syncErr = work()
+		if syncErr != nil && errors.Is(syncErr, client.ErrNotLogged) {
+			return syncErr
 		}
 	}
-	if err != nil {
-		return
+	if syncErr != nil {
+		// Some problems failed to download. Keep handling the rest so a
+		// partial failure does not block the submission pull; report the
+		// error after the loop.
+		color.Red(syncErr.Error())
 	}
 
 	source := ""
@@ -142,5 +150,5 @@ func Sync() (err error) {
 		color.Yellow("Problem %v: no submission, keep the local code (%v).",
 			problem.ID, strings.Join(local, ", "))
 	}
-	return nil
+	return syncErr
 }
