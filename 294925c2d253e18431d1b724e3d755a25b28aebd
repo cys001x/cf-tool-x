@@ -1,0 +1,205 @@
+cmd/parse.go
+  624c4fb6af876905 11-15,17-18,20-22,25-43,45-57
+client/download_regression_test.go
+  624c4fb6af876905 1-681
+cmd/download_regression_test.go
+  624c4fb6af876905 1-257
+client/tags.go
+  624c4fb6af876905 4,108,112
+client/login.go
+  624c4fb6af876905 36-37,40-45,50
+client/download.go
+  624c4fb6af876905 1-278
+client/statis.go
+  624c4fb6af876905 83
+client/statement.go
+  624c4fb6af876905 3-6
+cmd/race.go
+  624c4fb6af876905 30
+client/fatch.go
+  624c4fb6af876905 173,175,182-191,327-328,332-341,353-354
+client/sync.go
+  624c4fb6af876905 4,100,161
+cmd/practice.go
+  624c4fb6af876905 437
+cmd/cmd.go
+  624c4fb6af876905 234-244
+client/parse.go
+  624c4fb6af876905 4,49-51,67,71-72,74-75,78,81-82,84,89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "294925c2d253e18431d1b724e3d755a25b28aebd",
+  "prompts": {
+    "195c45a3b7c33e26": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d64b72e2-5bbe-48bd-a951-511cc46a0ea0",
+        "model": "deepseek-flash"
+      },
+      "human_author": null,
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 72,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "README.md": {
+          "accepted_lines": 2
+        },
+        "cmd/test.go": {
+          "accepted_lines": 1
+        },
+        "cmd/repl_test.go": {
+          "accepted_lines": 2
+        },
+        "cmd/cmd.go": {
+          "accepted_lines": 5
+        },
+        "cf.go": {
+          "accepted_lines": 1
+        },
+        "cmd/submit.go": {
+          "accepted_lines": 3
+        },
+        "cmd/practice_test.go": {
+          "accepted_lines": 1
+        },
+        "README_zh_CN.md": {
+          "accepted_lines": 2
+        },
+        "docs/commands.md": {
+          "accepted_lines": 2
+        },
+        "client/submit_lang_test.go": {
+          "accepted_lines": 51
+        },
+        "client/submit.go": {
+          "accepted_lines": 2
+        }
+      }
+    },
+    "624c4fb6af876905": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2169bf77-d8f9-478c-9c5f-97093d2cc84e",
+        "model": "deepseek-flash"
+      },
+      "human_author": "cys",
+      "messages": [],
+      "total_additions": 1446,
+      "total_deletions": 247,
+      "accepted_lines": 1614,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "client/download_regression_test.go": {
+          "additions": 687,
+          "deletions": 6,
+          "accepted_lines": 681
+        },
+        "client/statement.go": {
+          "additions": 4,
+          "deletions": 73,
+          "accepted_lines": 4
+        },
+        "cmd/download_regression_test.go": {
+          "additions": 257,
+          "accepted_lines": 257
+        },
+        "client/sync.go": {
+          "additions": 3,
+          "deletions": 2,
+          "accepted_lines": 3
+        },
+        "cmd/repl_test.go": {
+          "accepted_lines": 62
+        },
+        "cmd/parse.go": {
+          "additions": 46,
+          "deletions": 34,
+          "accepted_lines": 46
+        },
+        "README.md": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 12
+        },
+        "cmd/race.go": {
+          "additions": 10,
+          "deletions": 11,
+          "accepted_lines": 1
+        },
+        "cmd/repl.go": {
+          "additions": 75,
+          "accepted_lines": 75
+        },
+        "cmd/args.go": {
+          "additions": 1,
+          "accepted_lines": 1
+        },
+        "cf.go": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 9
+        },
+        "client/tags.go": {
+          "additions": 3,
+          "deletions": 3,
+          "accepted_lines": 3
+        },
+        "cmd/practice.go": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "client/fatch.go": {
+          "additions": 30,
+          "deletions": 4,
+          "accepted_lines": 30
+        },
+        "docs/commands.md": {
+          "additions": 3,
+          "deletions": 2,
+          "accepted_lines": 16
+        },
+        "client/login.go": {
+          "additions": 9,
+          "deletions": 3,
+          "accepted_lines": 9
+        },
+        "cmd/submit.go": {
+          "accepted_lines": 5
+        },
+        "client/download.go": {
+          "additions": 279,
+          "deletions": 1,
+          "accepted_lines": 278
+        },
+        "client/submit.go": {
+          "accepted_lines": 80
+        },
+        "README_zh_CN.md": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 9
+        },
+        "client/parse.go": {
+          "additions": 14,
+          "deletions": 97,
+          "accepted_lines": 14
+        },
+        "client/statis.go": {
+          "additions": 1,
+          "deletions": 3,
+          "accepted_lines": 1
+        },
+        "cmd/cmd.go": {
+          "additions": 17,
+          "deletions": 1,
+          "accepted_lines": 17
+        }
+      }
+    }
+  }
+}
