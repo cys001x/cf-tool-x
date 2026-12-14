@@ -20,7 +20,6 @@ import (
 	"golang.org/x/net/html"
 
 	"github.com/PuerkitoBio/goquery"
-	"github.com/cys001x/cf-tool-x/util"
 )
 
 // imageTimeout bounds a single image download. Image hosts used by old blog
@@ -171,13 +170,25 @@ func (c *Client) fetchProblemTutorial(problemCode, csrf, referer string) string 
 }
 
 // FetchUrlContentToMdFile fetches the Codeforces page at URL and renders it
-// as a markdown file.
+// as a markdown file. It accepts any page, which is what "cf material" needs.
 func (c *Client) FetchUrlContentToMdFile(URL, path string, fileName string, mu *sync.Mutex) error {
-	body, err := util.GetBody(c.client, URL)
+	body, err := fetchBody(c.client, URL)
 	if err != nil {
 		return err
 	}
 	return c.writeContentToMdFile(body, URL, path, fileName)
+}
+
+// FetchProblemStatementToMdFile fetches a problem page and requires a real
+// problem statement before writing markdown. A logged-in page that lost its
+// statement (for example an error or redirect page) is reported instead of
+// being saved as an empty statement.
+func (c *Client) FetchProblemStatementToMdFile(URL, path, fileName string) error {
+	body, err := fetchBody(c.client, URL)
+	if err != nil {
+		return err
+	}
+	return c.writeProblemContentToMdFile(body, URL, path, fileName)
 }
 
 // resolveImageURL turns src into an absolute URL relative to pageURL.
@@ -313,10 +324,21 @@ func (c *Client) localizeImages(doc *goquery.Document, pageURL, dir string) int 
 	return count
 }
 
-// writeContentToMdFile renders an already fetched problem page as markdown.
+// writeContentToMdFile renders an already fetched page as markdown. Any page
+// is accepted, including blog entries.
 // Splitting the fetch from the rendering lets Sync reuse a single request for
 // both the samples and the statement.
 func (c *Client) writeContentToMdFile(body []byte, URL, path string, fileName string) error {
+	return c.renderContentToMdFile(body, URL, path, fileName, false)
+}
+
+// writeProblemContentToMdFile renders a problem page and rejects pages that do
+// not contain a problem statement.
+func (c *Client) writeProblemContentToMdFile(body []byte, URL, path string, fileName string) error {
+	return c.renderContentToMdFile(body, URL, path, fileName, true)
+}
+
+func (c *Client) renderContentToMdFile(body []byte, URL, path string, fileName string, requireStatement bool) error {
 	csrf := extractCSRF(body)
 
 	if _, err := findHandle(body); err != nil {
@@ -326,6 +348,10 @@ func (c *Client) writeContentToMdFile(body []byte, URL, path string, fileName st
 	doc, err := goquery.NewDocumentFromReader(strings.NewReader(string(body)))
 	if err != nil {
 		return fmt.Errorf("cannot parse HTML: %v", err)
+	}
+
+	if requireStatement && doc.Find(".problem-statement").Length() == 0 {
+		return fmt.Errorf("%v does not contain a problem statement; the page may be an error or login page", URL)
 	}
 
 	// Pull statement images down so the markdown works offline.

@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"errors"
 	"time"
 
 	"github.com/cys001x/cf-tool-x/client"
@@ -28,5 +27,5 @@ func Race() (err error) {
 	}
 	openURL(URL)
 	openURL(URL + "/problems")
-	return errors.Join(Parse(), Statement())
+	return downloadAndGen(cfg, cln, info, true)
 }

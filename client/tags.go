@@ -1,6 +1,7 @@
 package client
 
 import (
+	"errors"
 	"fmt"
 	"html"
 	"io/ioutil"
@@ -10,7 +11,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/cys001x/cf-tool-x/util"
 	"github.com/fatih/color"
 )
 
@@ -105,11 +105,11 @@ func (c *Client) Tags(info Info) (err error) {
 				return
 			}
 			URL := fmt.Sprintf(urlFormatter, pid)
-			body, e := util.GetBody(c.client, URL)
+			body, e := fetchBody(c.client, URL)
 			if e != nil {
 				mu.Lock()
 				color.Red("Failed %v: %v", pid, e.Error())
-				if e.Error() == ErrorNotLogged {
+				if errors.Is(e, ErrNotLogged) {
 					loginErr = e
 				}
 				mu.Unlock()

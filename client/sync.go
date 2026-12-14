@@ -1,6 +1,7 @@
 package client
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -96,7 +97,7 @@ func (c *Client) Sync(info Info) (problems []SyncedProblem, latest map[string]La
 			if e != nil {
 				mu.Lock()
 				color.Red("Failed %v: %v", problem.ID, e.Error())
-				if e.Error() == ErrorNotLogged {
+				if errors.Is(e, ErrNotLogged) {
 					loginErr = e
 				}
 				mu.Unlock()
@@ -157,7 +158,7 @@ func (c *Client) latestSubmissions(info Info) (map[string]LatestSubmission, erro
 
 	submissions, err := c.getSubmissions(URL, -1)
 	if err != nil {
-		if err.Error() == ErrorNotLogged {
+		if errors.Is(err, ErrNotLogged) {
 			return nil, err
 		}
 		// No submissions yet is a normal state, not a failure.

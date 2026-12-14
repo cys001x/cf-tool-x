@@ -4,8 +4,6 @@ import (
 	"errors"
 	"regexp"
 	"strings"
-
-	"github.com/cys001x/cf-tool-x/util"
 )
 
 // StatisInfo statis information
@@ -82,7 +80,7 @@ func (c *Client) Statis(info Info) (problems []StatisInfo, err error) {
 		return nil, errors.New(ErrorNotSupportAcmsguru)
 	}
 
-	body, err := util.GetBody(c.client, URL)
+	body, err := fetchBody(c.client, URL)
 	if err != nil {
 		return
 	}

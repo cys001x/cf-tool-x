@@ -434,7 +434,7 @@ func createPractice(problems []practiceProblem, name string) error {
 		if !standardIO {
 			warn = color.YellowString(" Non standard input/output format.")
 		}
-		if err = cln.FetchUrlContentToMdFile(URL, dir, client.PrefixedName(problem.Display, "statement.md"), nil); err != nil {
+		if err = cln.FetchProblemStatementToMdFile(URL, dir, client.PrefixedName(problem.Display, "statement.md")); err != nil {
 			color.Yellow("Statement for %v skipped: %v", problem.Display, err)
 		}
 		if source != "" {

@@ -33,15 +33,21 @@ func genBfaa() string {
 	return "f1b3f18c715565b589b7823cda7448ce"
 }
 
-// ErrorNotLogged not logged in
+// ErrorNotLogged not logged in. It is kept as a string for callers that still
+// compare the error text.
 var ErrorNotLogged = "Not logged in"
 
-// findHandle if logged return (handle, nil), else return ("", ErrorNotLogged)
+// ErrNotLogged reports that a page was fetched without a logged-in session.
+// Use errors.Is to detect it: the sentinel survives %w wrapping and
+// errors.Join aggregation.
+var ErrNotLogged = errors.New(ErrorNotLogged)
+
+// findHandle if logged return (handle, nil), else return ("", ErrNotLogged)
 func findHandle(body []byte) (string, error) {
 	reg := regexp.MustCompile(`handle = "([\s\S]+?)"`)
 	tmp := reg.FindSubmatch(body)
 	if len(tmp) < 2 {
-		return "", errors.New(ErrorNotLogged)
+		return "", ErrNotLogged
 	}
 	return string(tmp[1]), nil
 }

@@ -225,9 +225,25 @@ func getOneCode(filename, dir string, templates []config.CodeTemplate) (name str
 }
 
 func loginAgain(cln *client.Client, err error) error {
-	if err != nil && err.Error() == client.ErrorNotLogged {
+	if err != nil && errors.Is(err, client.ErrNotLogged) {
 		color.Red("Not logged. Try to login\n")
 		err = cln.Login()
 	}
 	return err
+}
+
+// downloadWithRetry runs a download and, only when the failure proves the
+// session expired, logs in and retries the whole download once. HTTP errors,
+// invalid pages and disk errors are returned as-is. Callers generate templates
+// after this returns so a retry never generates them twice.
+func downloadWithRetry(login func() error, work func() ([]string, []string, error)) (problems, paths []string, err error) {
+	problems, paths, err = work()
+	if err == nil || !errors.Is(err, client.ErrNotLogged) {
+		return
+	}
+	color.Red("Not logged. Try to login\n")
+	if err = login(); err != nil {
+		return problems, paths, err
+	}
+	return work()
 }
