@@ -189,9 +189,7 @@ func (c *Client) downloadWithTitle(info Info, mode downloadMode, title string) (
 		results[i].Path = problemDir(info.Dir, contestPath, problemID)
 		go func(r *ProblemDownload) {
 			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			c.downloadProblem(r, info, urlFormatter, statementFile, mode, &mu)
+			c.downloadProblem(r, info, urlFormatter, statementFile, mode, sem, &mu)
 		}(&results[i])
 	}
 	wg.Wait()
@@ -199,7 +197,7 @@ func (c *Client) downloadWithTitle(info Info, mode downloadMode, title string) (
 	return results, aggregateDownloadErrors(results, mode)
 }
 
-func (c *Client) downloadProblem(r *ProblemDownload, info Info, urlFormatter, statementFile string, mode downloadMode, mu *sync.Mutex) {
+func (c *Client) downloadProblem(r *ProblemDownload, info Info, urlFormatter, statementFile string, mode downloadMode, sem chan struct{}, mu *sync.Mutex) {
 	mu.Lock()
 	fmt.Printf("Downloading %v\n", r.ID)
 	mu.Unlock()
@@ -213,7 +211,12 @@ func (c *Client) downloadProblem(r *ProblemDownload, info Info, urlFormatter, st
 	}
 
 	URL := fmt.Sprintf(urlFormatter, r.ID)
+	// Only page fetches count against the concurrency bound. Rendering can
+	// still download images, and holding a slot for a slow image host would
+	// block page fetches of the remaining problems.
+	sem <- struct{}{}
 	body, err := fetchBody(c.client, URL)
+	<-sem
 	if err != nil {
 		r.FetchErr = err
 		mu.Lock()

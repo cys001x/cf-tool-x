@@ -101,8 +101,9 @@ printed as-is. The summary line reflects the command: `cf submit` reports the
 verdict (Accepted green, Wrong answer blue, other verdicts red) and `cf test`
 reports how many samples passed, failed, or all passed in green. `config` and `upgrade` need the terminal and still run in the
 foreground; `submit` and `test` do too when they must ask which code file or
-language to use. A background `submit` whose template language is not offered
-by the contest fails with the valid ids; choose one with `-l <id>`.
+language to use, and `sync` does when local code would be overwritten. A
+background `submit` whose template language is not offered by the contest
+fails with the valid ids; choose one with `-l <id>`.
 Append `&` to force any other command into the background queue.
 Leaving the shell kills every running job. Tab completes commands and their
 arguments (`db`, `watch`, `pull`, `clone`, `completion`); Up/Down recall the

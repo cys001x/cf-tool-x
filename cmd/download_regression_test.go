@@ -255,3 +255,102 @@ func TestDownloadRegressionTemplateConfigStillValidated(t *testing.T) {
 		t.Fatalf("template validation must run before downloading, got %v requests", requests)
 	}
 }
+
+func TestDownloadRegressionSubmitLanguageSkipsPicker(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "a.cpp")
+	if err := os.WriteFile(file, []byte("int main() {}"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	templates := []config.CodeTemplate{
+		{Suffix: []string{"cpp"}, Lang: "89"},
+		{Suffix: []string{"cpp"}, Lang: "91"},
+	}
+	name, index, err := getOneCodeOpt(file, "", "", templates, true)
+	if err != nil {
+		t.Fatalf("getOneCodeOpt with an explicit language: %v", err)
+	}
+	if name != file || index < 0 || index >= len(templates) {
+		t.Fatalf("getOneCodeOpt = %q, %v", name, index)
+	}
+}
+
+func TestDownloadRegressionLoginRetryPredicates(t *testing.T) {
+	if !isSessionError(fmt.Errorf("page: %w", client.ErrNotLogged)) {
+		t.Fatal("wrapped ErrNotLogged must be a session error")
+	}
+	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
+		err := fmt.Errorf("page: %w", &client.HTTPStatusError{StatusCode: status})
+		if !isAuthStatusError(err) {
+			t.Fatalf("HTTP %v must allow a relogin", status)
+		}
+	}
+	for _, status := range []int{http.StatusNotFound, http.StatusInternalServerError} {
+		err := &client.HTTPStatusError{StatusCode: status}
+		if isAuthStatusError(err) {
+			t.Fatalf("HTTP %v must not trigger a relogin", status)
+		}
+	}
+	if isAuthStatusError(nil) || isSessionError(errors.New("disk full")) {
+		t.Fatal("unrelated errors must not trigger a relogin")
+	}
+}
+
+func TestDownloadRegressionSubmitUsesExplicitLanguage(t *testing.T) {
+	postedLang := ""
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/contest/1136/submit" {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Method == http.MethodPost {
+			if err := r.ParseForm(); err != nil {
+				t.Errorf("ParseForm: %v", err)
+			}
+			postedLang = r.FormValue("programTypeId")
+			w.Write([]byte(`<html><span class="error">Submission rejected</span></html>`))
+			return
+		}
+		w.Write([]byte(`<html><script>handle = "tester"</script>
+<script>csrf='token'</script>
+<select name="programTypeId">
+<option value="88">Kotlin 1.9.21</option>
+<option value="89">GNU G++17</option>
+</select></html>`))
+	}))
+	defer server.Close()
+
+	oldCfg, oldCln, oldArgs := config.Instance, client.Instance, Args
+	t.Cleanup(func() {
+		config.Instance = oldCfg
+		client.Instance = oldCln
+		Args = oldArgs
+	})
+	client.Init(filepath.Join(t.TempDir(), "session"), server.URL, "")
+	dir := t.TempDir()
+	file := filepath.Join(dir, "a.cpp")
+	if err := os.WriteFile(file, []byte("int main() {}"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	config.Instance = &config.Config{
+		Default: 0,
+		Host:    server.URL,
+		Template: []config.CodeTemplate{
+			{Suffix: []string{"cpp"}, Lang: "89"},
+			{Suffix: []string{"cpp"}, Lang: "91"},
+		},
+	}
+	Args = &ParsedArgs{
+		File: file,
+		Lang: "88",
+		Info: client.Info{ProblemType: "contest", ContestID: "1136", ProblemID: "a", Dir: dir},
+	}
+
+	err := Submit()
+	if err == nil || !strings.Contains(err.Error(), "Submission rejected") {
+		t.Fatalf("Submit error = %v, want the server rejection", err)
+	}
+	if postedLang != "88" {
+		t.Fatalf("submitted language = %q, want the explicit 88", postedLang)
+	}
+}

@@ -830,3 +830,108 @@ func TestDownloadRegressionDirectoryFailure(t *testing.T) {
 		t.Fatalf("disk errors must not look like a session failure: %v", err)
 	}
 }
+
+func TestDownloadRegressionAtomicWriteFollowsSymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlink creation needs extra privileges on Windows")
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/contest/1136/problem/a" {
+			w.Write(downloadProblemPage())
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer server.Close()
+
+	dir := t.TempDir()
+	pool := t.TempDir()
+	target := filepath.Join(pool, "pool.txt")
+	if err := os.WriteFile(target, []byte("old\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "1136a_in1.txt")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("cannot create symlink: %v", err)
+	}
+
+	cln := newDownloadTestClient(server)
+	if _, _, err := cln.Parse(Info{ProblemType: "contest", ContestID: "1136", ProblemID: "a", Dir: dir}); err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	info, err := os.Lstat(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("the sample symlink was replaced: mode %v", info.Mode())
+	}
+	if got := readFile(t, target); got != "1 2\n" {
+		t.Fatalf("link target = %q, want the sample written through it", got)
+	}
+}
+
+func TestDownloadRegressionAtomicWriteRefusesReadOnlyTarget(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("read-only permissions differ on Windows")
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("root can write a read-only file")
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/contest/1136/problem/a" {
+			w.Write(downloadProblemPage())
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer server.Close()
+
+	dir := t.TempDir()
+	target := filepath.Join(dir, "1136a_statement.md")
+	if err := os.WriteFile(target, []byte("old statement\n"), 0444); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(target, 0644)
+
+	cln := newDownloadTestClient(server)
+	err := cln.Statement(Info{ProblemType: "contest", ContestID: "1136", ProblemID: "a", Dir: dir})
+	if err == nil || !strings.Contains(err.Error(), "1136a_statement.md") {
+		t.Fatalf("write error = %v", err)
+	}
+	if got := readFile(t, target); got != "old statement\n" {
+		t.Fatalf("read-only statement was replaced: %q", got)
+	}
+}
+
+func TestDownloadRegressionAtomicWriteKeepsTargetMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("file modes are limited on Windows")
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/contest/1136/problem/a" {
+			w.Write(downloadProblemPage())
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer server.Close()
+
+	dir := t.TempDir()
+	target := filepath.Join(dir, "1136a_statement.md")
+	if err := os.WriteFile(target, []byte("old\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	cln := newDownloadTestClient(server)
+	if err := cln.Statement(Info{ProblemType: "contest", ContestID: "1136", ProblemID: "a", Dir: dir}); err != nil {
+		t.Fatalf("Statement: %v", err)
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0600 {
+		t.Fatalf("statement mode = %o, want 600", got)
+	}
+}

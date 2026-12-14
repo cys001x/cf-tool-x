@@ -16,7 +16,7 @@ func Pull() (err error) {
 		return
 	}
 	if err = cln.Pull(info, rootPath, ac); err != nil {
-		if err = loginAgain(cln, err); err == nil {
+		if err = loginAgainOnAuth(cln, err); err == nil {
 			err = cln.Pull(info, rootPath, ac)
 		}
 	}

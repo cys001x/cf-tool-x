@@ -215,7 +215,8 @@ the job's own output are preserved.
 
 `config` and `upgrade` prompt for input and keep running in the foreground
 with the TUI suspended. `submit` and `test` also keep the terminal when they
-would ask which code file or language to use. A background `submit` whose
+would ask which code file or language to use, and `sync` keeps it when local
+code would be overwritten. A background `submit` whose
 template language is not offered by the contest fails with the valid ids;
 pass one with `-l <id>`. A trailing `&` forces any command into the background
 queue, for example `sync 1136 &`; keep the `&` off commands that need

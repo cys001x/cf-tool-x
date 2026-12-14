@@ -44,6 +44,28 @@ func Init(path string) {
 		color.Red(err.Error())
 		color.Green("Create a new configuration in %v", path)
 	}
+	c.applyDefaults()
+	c.save()
+	Instance = c
+}
+
+// Fresh reads the configuration file into a new Config without changing c.
+// The interactive shell uses it to see templates added by a `cf config` child
+// process, since that child does not update the shell's snapshot.
+func (c *Config) Fresh() (*Config, error) {
+	data, err := ioutil.ReadFile(c.path)
+	if err != nil {
+		return nil, err
+	}
+	fresh := &Config{path: c.path, Host: "https://codeforces.com"}
+	if err = json.Unmarshal(data, fresh); err != nil {
+		return nil, err
+	}
+	fresh.applyDefaults()
+	return fresh, nil
+}
+
+func (c *Config) applyDefaults() {
 	if c.Default < 0 || c.Default >= len(c.Template) {
 		c.Default = 0
 	}
@@ -58,8 +80,6 @@ func Init(path string) {
 			c.FolderName[problemType] = problemType
 		}
 	}
-	c.save()
-	Instance = c
 }
 
 // load from path

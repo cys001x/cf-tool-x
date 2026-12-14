@@ -413,21 +413,38 @@ func TestReplJobOutputIsBufferedInOrder(t *testing.T) {
 
 func TestReplCodeArgs(t *testing.T) {
 	initTestConfig(t)
-	config.Instance.Template = []config.CodeTemplate{{Suffix: []string{"cpp"}, Lang: "89"}}
 
-	file, dir, specs := replCodeArgs([]string{"submit", "-f", "a.cpp", "-d", "/samples", "1136a", "gym", "100001"})
-	if file != "a.cpp" || dir != "/samples" || len(specs) != 3 {
-		t.Fatalf("replCodeArgs = %q, %q, %v", file, dir, specs)
+	file, dir, lang, specs := replCodeArgs([]string{"submit", "-f", "a.cpp", "-d", "/samples", "-l", "88", "1136a", "gym", "100001"})
+	if file != "a.cpp" || dir != "/samples" || lang != "88" || len(specs) != 3 {
+		t.Fatalf("replCodeArgs = %q, %q, %q, %v", file, dir, lang, specs)
 	}
 
-	file, _, specs = replCodeArgs([]string{"submit", "a.cpp", "1136a"})
-	if file != "a.cpp" || len(specs) != 1 || specs[0] != "1136a" {
-		t.Fatalf("bare file = %q, %v", file, specs)
+	// A bare filename is a specifier: the CLI only reads -f/--file.
+	file, _, lang, specs = replCodeArgs([]string{"submit", "a.cpp", "1136a"})
+	if file != "" || lang != "" || len(specs) != 2 || specs[0] != "a.cpp" {
+		t.Fatalf("bare file = %q, %q, %v", file, lang, specs)
 	}
 
-	file, _, specs = replCodeArgs([]string{"submit", "1136a"})
+	file, dir, lang, specs = replCodeArgs([]string{"test", "--file=sub/a.cpp", "--dir=/samples", "--lang=91", "1136a"})
+	if file != "sub/a.cpp" || dir != "/samples" || lang != "91" || len(specs) != 1 {
+		t.Fatalf("equals options = %q, %q, %q, %v", file, dir, lang, specs)
+	}
+
+	file, dir, lang, specs = replCodeArgs([]string{"submit", "-fsub/a.cpp", "-d/samples", "-l91", "1136a"})
+	if file != "sub/a.cpp" || dir != "/samples" || lang != "91" || len(specs) != 1 {
+		t.Fatalf("attached options = %q, %q, %q, %v", file, dir, lang, specs)
+	}
+
+	file, _, _, specs = replCodeArgs([]string{"submit", "1136a"})
 	if file != "" || len(specs) != 1 {
 		t.Fatalf("specifier only = %q, %v", file, specs)
+	}
+}
+
+func saveTestConfig(t *testing.T) {
+	t.Helper()
+	if err := config.Instance.Save(); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -436,6 +453,7 @@ func TestReplCommandNeedsInput(t *testing.T) {
 	t.Chdir(work)
 	initTestConfig(t)
 	config.Instance.Template = []config.CodeTemplate{{Suffix: []string{"cpp"}, Lang: "89"}, {Suffix: []string{"cpp"}, Lang: "91"}}
+	saveTestConfig(t)
 
 	dir := filepath.Join(work, "cf", "contest", "1136", "a")
 	if err := os.MkdirAll(dir, 0755); err != nil {
@@ -454,6 +472,11 @@ func TestReplCommandNeedsInput(t *testing.T) {
 		t.Fatal("test with ambiguous language must keep the terminal")
 	}
 
+	// An explicit language removes the language choice.
+	if replCommandNeedsInput([]string{"submit", "-l", "88", "1136a"}) {
+		t.Fatal("explicit language must run in the background")
+	}
+
 	// A second code file adds the file prompt.
 	if err := os.WriteFile(filepath.Join(dir, "b.cpp"), []byte("x"), 0644); err != nil {
 		t.Fatal(err)
@@ -464,10 +487,46 @@ func TestReplCommandNeedsInput(t *testing.T) {
 
 	// An explicit file removes both choices.
 	config.Instance.Template = []config.CodeTemplate{{Suffix: []string{"cpp"}, Lang: "89"}}
+	saveTestConfig(t)
 	if replCommandNeedsInput([]string{"submit", "-f", filepath.Join(dir, "1136a.cpp"), "1136a"}) {
 		t.Fatal("explicit file with one template must run in the background")
 	}
 	if replCommandNeedsInput([]string{"getTag", "1136a"}) {
 		t.Fatal("other commands must not be affected")
+	}
+
+	// sync asks before overwriting local code.
+	if !replCommandNeedsInput([]string{"sync", "1136"}) {
+		t.Fatal("sync with local code must keep the terminal")
+	}
+	if replCommandNeedsInput([]string{"sync", "2276"}) {
+		t.Fatal("sync without local code must run in the background")
+	}
+}
+
+func TestReplCommandNeedsInputReloadsConfig(t *testing.T) {
+	work := t.TempDir()
+	t.Chdir(work)
+	initTestConfig(t)
+
+	dir := filepath.Join(work, "cf", "contest", "1136", "a")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "1136a.cpp"), []byte("x"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// The child process will read two templates from disk.
+	config.Instance.Template = []config.CodeTemplate{
+		{Suffix: []string{"cpp"}, Lang: "89"},
+		{Suffix: []string{"cpp"}, Lang: "91"},
+	}
+	saveTestConfig(t)
+	// The shell still holds the startup snapshot with one template.
+	config.Instance.Template = []config.CodeTemplate{{Suffix: []string{"cpp"}, Lang: "89"}}
+
+	if !replCommandNeedsInput([]string{"submit", "1136a"}) {
+		t.Fatal("a stale template snapshot must be reloaded before deciding")
 	}
 }

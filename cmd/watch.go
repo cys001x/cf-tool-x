@@ -13,7 +13,7 @@ func Watch() (err error) {
 		n = -1
 	}
 	if _, err = cln.WatchSubmission(info, n, false); err != nil {
-		if err = loginAgain(cln, err); err == nil {
+		if err = loginAgainOnAuth(cln, err); err == nil {
 			_, err = cln.WatchSubmission(info, n, false)
 		}
 	}

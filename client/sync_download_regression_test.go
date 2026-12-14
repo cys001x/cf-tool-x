@@ -129,3 +129,32 @@ func TestDownloadRegressionSyncSubmissionQueryErrors(t *testing.T) {
 		t.Fatalf("failed query should not return partial state: %+v, %v", problems, latest)
 	}
 }
+
+func TestDownloadRegressionSyncUnparsableSubmissionList(t *testing.T) {
+	page := `<html><head><script>handle = "tester"</script>
+<meta name="utc_offset" content="+03:00"></head><body><table>
+<tr data-submission-id="123"><td class="renamed-cell">A</td></tr>
+</table></body></html>`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/contest/1136":
+			w.Write(downloadContestPage("A"))
+		case "/contest/1136/problem/A":
+			w.Write(downloadProblemPage())
+		case "/contest/1136/my":
+			w.Write([]byte(page))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	cln := newDownloadTestClient(server)
+	problems, latest, err := cln.Sync(Info{ProblemType: "contest", ContestID: "1136", Dir: t.TempDir()})
+	if err == nil || !strings.Contains(err.Error(), "Cannot parse") {
+		t.Fatalf("unparsable submission rows must be reported, got %v", err)
+	}
+	if problems != nil || latest != nil {
+		t.Fatalf("failed query should not return partial state: %+v, %v", problems, latest)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/ioutil"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -198,6 +199,13 @@ func getCode(filename, dir, infoPath string, templates []config.CodeTemplate) (c
 }
 
 func getOneCode(filename, dir, infoPath string, templates []config.CodeTemplate) (name string, index int, err error) {
+	return getOneCodeOpt(filename, dir, infoPath, templates, false)
+}
+
+// getOneCodeOpt is getOneCode with an optional language prompt. langPreset is
+// set when the caller already chose a language (for example with -l), so the
+// template-language picker must not run and read stdin.
+func getOneCodeOpt(filename, dir, infoPath string, templates []config.CodeTemplate, langPreset bool) (name string, index int, err error) {
 	codes, err := getCode(filename, dir, infoPath, templates)
 	if err != nil {
 		return
@@ -213,7 +221,7 @@ func getOneCode(filename, dir, infoPath string, templates []config.CodeTemplate)
 		i := util.ChooseIndex(len(codes))
 		codes[0] = codes[i]
 	}
-	if len(codes[0].Index) > 1 {
+	if len(codes[0].Index) > 1 && !langPreset {
 		color.Cyan("There are multiple languages match the file.")
 		for i, idx := range codes[0].Index {
 			fmt.Printf("%3v: %v\n", i, client.Langs[templates[idx].Lang])
@@ -225,11 +233,36 @@ func getOneCode(filename, dir, infoPath string, templates []config.CodeTemplate)
 }
 
 func loginAgain(cln *client.Client, err error) error {
-	if err != nil && errors.Is(err, client.ErrNotLogged) {
+	return loginIf(cln, err, isSessionError)
+}
+
+// loginAgainOnAuth also refreshes the session when the server rejected the
+// request with 401 or 403: watch and pull rely on the browser cookies and can
+// recover by logging in again.
+func loginAgainOnAuth(cln *client.Client, err error) error {
+	return loginIf(cln, err, func(err error) bool {
+		return isSessionError(err) || isAuthStatusError(err)
+	})
+}
+
+func loginIf(cln *client.Client, err error, retry func(error) bool) error {
+	if err != nil && retry(err) {
 		color.Red("Not logged. Try to login\n")
 		err = cln.Login()
 	}
 	return err
+}
+
+func isSessionError(err error) bool {
+	return errors.Is(err, client.ErrNotLogged)
+}
+
+func isAuthStatusError(err error) bool {
+	var status *client.HTTPStatusError
+	if !errors.As(err, &status) {
+		return false
+	}
+	return status.StatusCode == http.StatusUnauthorized || status.StatusCode == http.StatusForbidden
 }
 
 // downloadWithRetry runs a download and, only when the failure proves the

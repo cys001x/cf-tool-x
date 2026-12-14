@@ -16,7 +16,9 @@ func Submit() (err error) {
 	cln := client.Instance
 	cfg := config.Instance
 	info := Args.Info
-	filename, index, err := getOneCode(Args.File, "", Args.Info.Path(), cfg.Template)
+	lang := strings.TrimSpace(Args.Lang)
+	langExplicit := lang != ""
+	filename, index, err := getOneCodeOpt(Args.File, "", Args.Info.Path(), cfg.Template, langExplicit)
 	if err != nil {
 		return
 	}
@@ -28,11 +30,8 @@ func Submit() (err error) {
 	fmt.Printf("submit file %s\n", filename)
 	source := string(bytes)
 
-	lang := cfg.Template[index].Lang
-	langExplicit := false
-	if value := strings.TrimSpace(Args.Lang); value != "" {
-		lang = value
-		langExplicit = true
+	if !langExplicit {
+		lang = cfg.Template[index].Lang
 	}
 	if err = cln.Submit(info, lang, langExplicit, source); err != nil {
 		if err = loginAgain(cln, err); err == nil {

@@ -297,15 +297,19 @@ func (c *Client) getSubmissions(URL string, n int) (submissions []Submission, er
 	}
 
 	parsed := 0
+	unreadable := 0
 	for _, submissionBody := range submissionsBody {
-		if submission, err := parseSubmission(submissionBody, cfOffset); err == nil {
-			submissions = append(submissions, submission)
-			parsed++
+		submission, err := parseSubmission(submissionBody, cfOffset)
+		if err != nil || submission.id == 0 || submission.name == "" {
+			unreadable++
+			continue
 		}
+		submissions = append(submissions, submission)
+		parsed++
 	}
 
 	if parsed == 0 && len(submissionsBody) > 0 {
-		return nil, errors.New("Cannot parse any submission")
+		return nil, fmt.Errorf("Cannot parse %d submissions", unreadable)
 	}
 	if len(submissions) < 1 {
 		return nil, ErrNoSubmission

@@ -18,6 +18,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/cys001x/cf-tool-x/client"
 	"github.com/cys001x/cf-tool-x/config"
 	"github.com/fatih/color"
 	"github.com/mattn/go-runewidth"
@@ -582,55 +583,80 @@ func (m *replModel) submit() tea.Cmd {
 	return tea.Sequence(echo, m.runExternal(args))
 }
 
-// replCodeArgs extracts the code file, the sample directory and the specifiers
-// from a submit/test command line.
-func replCodeArgs(args []string) (file, dir string, specifiers []string) {
-	suffixes := map[string]bool{}
-	for _, template := range config.Instance.Template {
-		for _, suffix := range template.Suffix {
-			suffixes[strings.ToLower(strings.TrimPrefix(suffix, "."))] = true
-		}
-	}
+// replCodeArgs extracts the code file, the sample directory, the language and
+// the specifiers from a submit/test command line. It accepts the same option
+// spellings as docopt: separated values, --name=value and -fvalue.
+func replCodeArgs(args []string) (file, dir, lang string, specifiers []string) {
 	for i := 1; i < len(args); i++ {
-		switch args[i] {
-		case "-f", "--file":
+		token := args[i]
+		switch {
+		case token == "-f" || token == "--file":
 			if i+1 < len(args) {
 				file = args[i+1]
 				i++
 			}
-		case "-d", "--dir":
+		case strings.HasPrefix(token, "--file="):
+			file = strings.TrimPrefix(token, "--file=")
+		case strings.HasPrefix(token, "-f") && len(token) > 2:
+			file = token[2:]
+		case token == "-d" || token == "--dir":
 			if i+1 < len(args) {
 				dir = args[i+1]
 				i++
 			}
+		case strings.HasPrefix(token, "--dir="):
+			dir = strings.TrimPrefix(token, "--dir=")
+		case strings.HasPrefix(token, "-d") && len(token) > 2:
+			dir = token[2:]
+		case token == "-l" || token == "--lang":
+			if i+1 < len(args) {
+				lang = args[i+1]
+				i++
+			}
+		case strings.HasPrefix(token, "--lang="):
+			lang = strings.TrimPrefix(token, "--lang=")
+		case strings.HasPrefix(token, "-l") && len(token) > 2:
+			lang = token[2:]
+		case strings.HasPrefix(token, "-"):
+			// Other options do not take a value in submit/test.
 		default:
-			token := args[i]
-			if strings.HasPrefix(token, "-") {
-				continue
-			}
-			if file == "" && suffixes[strings.ToLower(strings.TrimPrefix(filepath.Ext(token), "."))] {
-				file = token
-				continue
-			}
 			specifiers = append(specifiers, token)
 		}
 	}
 	return
 }
 
-// replCommandNeedsInput reports whether submit/test would ask the user to pick
-// a code file or a language. Those prompts read stdin, which a job does not
-// have.
+// replCommandNeedsInput reports whether submit, test or sync would ask the
+// user for input. Those prompts read stdin, which a job does not have.
 func replCommandNeedsInput(args []string) bool {
 	command := strings.ToLower(args[0])
-	if command != "submit" && command != "test" {
+	if command != "sync" && command != "submit" && command != "test" {
 		return false
 	}
-	file, dirFlag, specifiers := replCodeArgs(args)
+	if config.Instance == nil {
+		return false
+	}
 	wd, err := os.Getwd()
 	if err != nil {
 		return false
 	}
+	// The shell keeps the config it loaded at startup; `config` runs in a
+	// child process, so read the current file for the template list.
+	cfg := *config.Instance
+	if fresh, freshErr := config.Instance.Fresh(); freshErr == nil {
+		cfg.Template = fresh.Template
+		cfg.Default = fresh.Default
+	}
+
+	if command == "sync" {
+		info, infoErr := infoFromSpecifiers(args[1:], wd)
+		if infoErr != nil {
+			return false
+		}
+		// sync asks before overwriting local code with the latest submission.
+		return replSyncNeedsInput(info, &cfg)
+	}
+	file, dirFlag, lang, specifiers := replCodeArgs(args)
 	info, err := infoFromSpecifiers(specifiers, wd)
 	if err != nil {
 		return false
@@ -642,11 +668,33 @@ func replCommandNeedsInput(args []string) bool {
 			dir = info.Path()
 		}
 	}
-	codes, err := getCode(file, dir, info.Path(), config.Instance.Template)
+	codes, err := getCode(file, dir, info.Path(), cfg.Template)
 	if err != nil || len(codes) == 0 {
 		return false
 	}
-	return len(codes) > 1 || len(codes[0].Index) > 1
+	return len(codes) > 1 || (lang == "" && len(codes[0].Index) > 1)
+}
+
+// replSyncNeedsInput reports whether sync may ask before overwriting code. A
+// whole contest keeps its code in one folder per problem, so those folders are
+// checked as well as the target folder itself.
+func replSyncNeedsInput(info client.Info, cfg *config.Config) bool {
+	dirs := []string{info.Path()}
+	if info.Dir == "" && info.ProblemID == "" {
+		if entries, err := os.ReadDir(info.Path()); err == nil {
+			for _, entry := range entries {
+				if entry.IsDir() {
+					dirs = append(dirs, filepath.Join(info.Path(), entry.Name()))
+				}
+			}
+		}
+	}
+	for _, dir := range dirs {
+		if len(findLocalCodes(dir, cfg)) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // stripBackgroundFlag removes a trailing "&" argument, which forces a command
