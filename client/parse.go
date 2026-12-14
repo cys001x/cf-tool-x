@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -68,11 +67,11 @@ func writeSamples(body []byte, path, prefix string, mu *sync.Mutex) (samples int
 	for i := 0; i < len(input); i++ {
 		fileIn := filepath.Join(path, PrefixedName(prefix, fmt.Sprintf("in%v.txt", i+1)))
 		fileOut := filepath.Join(path, PrefixedName(prefix, fmt.Sprintf("ans%v.txt", i+1)))
-		if e := os.WriteFile(fileIn, input[i], 0644); e != nil {
-			errs = append(errs, fmt.Errorf("write %v: %w", fileIn, e))
+		if e := writeFileAtomic(fileIn, input[i], 0644); e != nil {
+			errs = append(errs, e)
 		}
-		if e := os.WriteFile(fileOut, output[i], 0644); e != nil {
-			errs = append(errs, fmt.Errorf("write %v: %w", fileOut, e))
+		if e := writeFileAtomic(fileOut, output[i], 0644); e != nil {
+			errs = append(errs, e)
 		}
 	}
 	return len(input), standardIO, errors.Join(errs...)

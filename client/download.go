@@ -22,6 +22,10 @@ const (
 	downloadBoth = downloadSamples | downloadStatement
 )
 
+// downloadConcurrency bounds simultaneous problem downloads so a large
+// contest does not burst Codeforces with requests.
+const downloadConcurrency = 8
+
 // HTTPStatusError reports a non-2xx response while fetching a page. It keeps
 // both the URL and the HTTP status so download failures stay diagnosable.
 type HTTPStatusError struct {
@@ -124,10 +128,18 @@ func downloadTitle(mode downloadMode) string {
 }
 
 // download fetches every problem page once per run and derives the requested
-// artifacts from the same bytes. Problems run concurrently; results keep the
-// list order and failures are summarized after every problem finished.
+// artifacts from the same bytes. Problems run concurrently, bounded by
+// downloadConcurrency; results keep the list order and failures are summarized
+// after every problem finished.
 func (c *Client) download(info Info, mode downloadMode) ([]ProblemDownload, error) {
-	color.Cyan(downloadTitle(mode) + info.Hint())
+	return c.downloadWithTitle(info, mode, downloadTitle(mode))
+}
+
+// downloadWithTitle is download with a caller-chosen announcement, or none.
+func (c *Client) downloadWithTitle(info Info, mode downloadMode, title string) ([]ProblemDownload, error) {
+	if title != "" {
+		color.Cyan(title + info.Hint())
+	}
 
 	urlInfo := info
 	urlInfo.ProblemID = "%v"
@@ -169,6 +181,7 @@ func (c *Client) download(info Info, mode downloadMode) ([]ProblemDownload, erro
 
 	results := make([]ProblemDownload, len(problems))
 	mu := sync.Mutex{}
+	sem := make(chan struct{}, downloadConcurrency)
 	wg := sync.WaitGroup{}
 	wg.Add(len(problems))
 	for i, problemID := range problems {
@@ -176,6 +189,8 @@ func (c *Client) download(info Info, mode downloadMode) ([]ProblemDownload, erro
 		results[i].Path = problemDir(info.Dir, contestPath, problemID)
 		go func(r *ProblemDownload) {
 			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
 			c.downloadProblem(r, info, urlFormatter, statementFile, mode, &mu)
 		}(&results[i])
 	}

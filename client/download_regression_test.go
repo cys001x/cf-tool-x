@@ -7,9 +7,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // downloadProblemPage is a logged-in problem page with one standard sample and
@@ -656,6 +659,154 @@ func TestDownloadRegressionCombinedReportsBothStages(t *testing.T) {
 	}
 	if errors.Is(err, ErrNotLogged) {
 		t.Fatalf("disk errors must not look like a session failure: %v", err)
+	}
+}
+
+func TestDownloadRegressionConcurrencyIsBounded(t *testing.T) {
+	ids := make([]string, 20)
+	for i := range ids {
+		ids[i] = string(rune('A' + i))
+	}
+	var active, peak int32
+	track := func(delta int32) {
+		current := atomic.AddInt32(&active, delta)
+		for {
+			old := atomic.LoadInt32(&peak)
+			if current <= old || atomic.CompareAndSwapInt32(&peak, old, current) {
+				return
+			}
+		}
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/contest/1136" {
+			w.Write(downloadContestPage(ids...))
+			return
+		}
+		track(1)
+		time.Sleep(20 * time.Millisecond)
+		track(-1)
+		w.Write(downloadProblemPage())
+	}))
+	defer server.Close()
+
+	cln := newDownloadTestClient(server)
+	problems, _, err := cln.ParseWithStatement(Info{ProblemType: "contest", ContestID: "1136", Dir: t.TempDir()})
+	if err != nil {
+		t.Fatalf("ParseWithStatement: %v", err)
+	}
+	if len(problems) != len(ids) {
+		t.Fatalf("problems = %v, want %v", len(problems), len(ids))
+	}
+	for i, id := range ids {
+		if problems[i] != id {
+			t.Fatalf("problem order[%v] = %v, want %v", i, problems[i], id)
+		}
+	}
+	if got := atomic.LoadInt32(&peak); got > int32(downloadConcurrency) {
+		t.Fatalf("peak concurrent downloads = %v, want <= %v", got, downloadConcurrency)
+	}
+	if got := atomic.LoadInt32(&peak); got < 2 {
+		t.Fatalf("downloads did not overlap: peak = %v", got)
+	}
+}
+
+func TestDownloadRegressionAtomicWritesLeaveNoTempFiles(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/contest/1136/problem/a" {
+			w.Write(downloadProblemPage())
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer server.Close()
+
+	dir := t.TempDir()
+	cln := newDownloadTestClient(server)
+	if _, _, err := cln.ParseWithStatement(Info{ProblemType: "contest", ContestID: "1136", ProblemID: "a", Dir: dir}); err != nil {
+		t.Fatalf("ParseWithStatement: %v", err)
+	}
+	matches, err := filepath.Glob(filepath.Join(dir, ".*.tmp-*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) != 0 {
+		t.Fatalf("temporary files left behind: %v", matches)
+	}
+}
+
+func TestDownloadRegressionAtomicWriteKeepsExistingFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("read-only directory permissions differ on Windows")
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/contest/1136/problem/a" {
+			w.Write(downloadProblemPage())
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer server.Close()
+
+	dir := t.TempDir()
+	target := filepath.Join(dir, "1136a_statement.md")
+	if err := os.WriteFile(target, []byte("previous statement\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0555); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(dir, 0755)
+
+	cln := newDownloadTestClient(server)
+	err := cln.Statement(Info{ProblemType: "contest", ContestID: "1136", ProblemID: "a", Dir: dir})
+	if err == nil || !strings.Contains(err.Error(), "1136a_statement.md") {
+		t.Fatalf("write error = %v", err)
+	}
+	data, readErr := os.ReadFile(target)
+	if readErr != nil {
+		t.Fatalf("previous statement was removed: %v", readErr)
+	}
+	if string(data) != "previous statement\n" {
+		t.Fatalf("previous statement changed: %q", data)
+	}
+}
+
+func TestDownloadRegressionImageFallbackKeepsMarkdown(t *testing.T) {
+	png := []byte("\x89PNG\r\n\x1a\nfake-image")
+	page := []byte(`<html><script>handle = "tester"</script>
+<div class="problem-statement">
+  <div class="header"><div class="title">A. Image</div></div>
+  <div><p>See <img src="/img/a.png" alt="Figure"></p></div>
+</div></html>`)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/contest/1136/problem/a":
+			w.Write(page)
+		case "/img/a.png":
+			w.Header().Set("Content-Type", "image/png")
+			w.Write(png)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	dir := t.TempDir()
+	// A regular file where the assets folder should go makes every image save
+	// fail; the statement must still be written with the remote URL.
+	if err := os.WriteFile(filepath.Join(dir, "assets"), []byte("blocked"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cln := newDownloadTestClient(server)
+	if err := cln.Statement(Info{ProblemType: "contest", ContestID: "1136", ProblemID: "a", Dir: dir}); err != nil {
+		t.Fatalf("Statement: %v", err)
+	}
+	statement := readFile(t, filepath.Join(dir, "1136a_statement.md"))
+	if !strings.Contains(statement, "]("+server.URL+"/img/a.png)") {
+		t.Fatalf("failed image should keep its absolute URL:\n%s", statement)
+	}
+	if strings.Contains(statement, "assets/") {
+		t.Fatalf("no local image should be referenced:\n%s", statement)
 	}
 }
 

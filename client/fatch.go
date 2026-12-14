@@ -444,7 +444,7 @@ func (c *Client) renderContentToMdFile(body []byte, URL, path string, fileName s
 	content = strings.ReplaceAll(content, "$$$", "$")
 
 	outFile := filepath.Join(path, fileName)
-	if err := ioutil.WriteFile(outFile, []byte(content), 0644); err != nil {
+	if err := writeFileAtomic(outFile, []byte(content), 0644); err != nil {
 		return err
 	}
 	return nil
