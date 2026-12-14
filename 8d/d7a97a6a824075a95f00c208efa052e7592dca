@@ -1,0 +1,135 @@
+cmd/pull.go
+  624c4fb6af876905 19
+client/atomic.go
+  624c4fb6af876905 4-6,13-59,63-66,68-90,103-109,115-124
+cmd/repl_test.go
+  624c4fb6af876905 417-426,428-430,433-435,438,444-447,456,475-477,490,497-530
+client/sync_download_regression_test.go
+  624c4fb6af876905 132-160
+config/config.go
+  624c4fb6af876905 47-68
+README.md
+  624c4fb6af876905 104-106
+cmd/cmd.go
+  624c4fb6af876905 7,202-208,224,236-249,256-265
+docs/commands.md
+  624c4fb6af876905 218-219
+cmd/submit.go
+  624c4fb6af876905 19-21,33-34
+client/download_regression_test.go
+  624c4fb6af876905 833-937
+cmd/watch.go
+  624c4fb6af876905 16
+client/download.go
+  624c4fb6af876905 192,200,214-217,219
+client/watch.go
+  624c4fb6af876905 300,302-305,307-308,312
+cmd/download_regression_test.go
+  624c4fb6af876905 258-356
+cmd/repl.go
+  624c4fb6af876905 21,586-589,591-593,598-602,607-614,616-622,629-630,633-636,643-657,659,671,675,678-697
+README_zh_CN.md
+  624c4fb6af876905 94-95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "8dd7a97a6a824075a95f00c208efa052e7592dca",
+  "prompts": {
+    "624c4fb6af876905": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2169bf77-d8f9-478c-9c5f-97093d2cc84e",
+        "model": "deepseek-flash"
+      },
+      "human_author": "cys",
+      "messages": [],
+      "total_additions": 595,
+      "total_deletions": 89,
+      "accepted_lines": 560,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "cmd/watch.go": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "README.md": {
+          "additions": 3,
+          "deletions": 2,
+          "accepted_lines": 3
+        },
+        "client/download.go": {
+          "additions": 7,
+          "deletions": 4,
+          "accepted_lines": 7
+        },
+        "cmd/download_regression_test.go": {
+          "additions": 99,
+          "accepted_lines": 99
+        },
+        "README_zh_CN.md": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "client/atomic.go": {
+          "additions": 94,
+          "deletions": 9,
+          "accepted_lines": 94
+        },
+        "cmd/submit.go": {
+          "additions": 5,
+          "deletions": 6,
+          "accepted_lines": 5
+        },
+        "cmd/cmd.go": {
+          "additions": 35,
+          "deletions": 2,
+          "accepted_lines": 35
+        },
+        "client/watch.go": {
+          "additions": 8,
+          "deletions": 4,
+          "accepted_lines": 8
+        },
+        "cmd/zz_tmp_review_test.go": {
+          "additions": 20
+        },
+        "cmd/pull.go": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "client/download_regression_test.go": {
+          "additions": 105,
+          "accepted_lines": 105
+        },
+        "cmd/repl_test.go": {
+          "additions": 67,
+          "deletions": 8,
+          "accepted_lines": 67
+        },
+        "docs/commands.md": {
+          "additions": 2,
+          "deletions": 1,
+          "accepted_lines": 2
+        },
+        "cmd/repl.go": {
+          "additions": 88,
+          "deletions": 40,
+          "accepted_lines": 80
+        },
+        "client/sync_download_regression_test.go": {
+          "additions": 29,
+          "accepted_lines": 29
+        },
+        "config/config.go": {
+          "additions": 29,
+          "deletions": 9,
+          "accepted_lines": 22
+        }
+      }
+    }
+  }
+}
