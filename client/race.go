@@ -27,18 +27,22 @@ func findCountdown(body []byte) (int, error) {
 	return h*60*60 + m*60 + s, nil
 }
 
-func waitForRaceCountdown(out io.Writer, count int, interactive bool, sleep func(time.Duration)) {
+func waitForRaceCountdown(out io.Writer, count int, interactive, shellUpdates bool, sleep func(time.Duration)) {
 	hourWidth := max(2, len(strconv.Itoa(count/3600)))
 	for {
 		fmt.Fprintf(out, "Countdown: %0*d:%02d:%02d", hourWidth, count/3600, count/60%60, count%60)
 		if !interactive || count == 0 {
 			fmt.Fprintln(out)
+		}
+		if count == 0 || (!interactive && !shellUpdates) {
 			sleep(time.Duration(count) * time.Second)
 			return
 		}
 		sleep(time.Second)
 		count--
-		fmt.Fprint(out, "\r")
+		if interactive {
+			fmt.Fprint(out, "\r")
+		}
 	}
 }
 
@@ -71,7 +75,7 @@ func (c *Client) RaceContest(info Info) (err error) {
 		if err != nil {
 			return err
 		}
-		waitForRaceCountdown(os.Stdout, count, stdoutIsTerminal(), time.Sleep)
+		waitForRaceCountdown(os.Stdout, count, stdoutIsTerminal(), os.Getenv("CF_REPL_RACE_COUNTDOWN") == "1", time.Sleep)
 		time.Sleep(900 * time.Millisecond)
 	}
 

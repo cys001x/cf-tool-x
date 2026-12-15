@@ -33,21 +33,21 @@ const replHistoryLimit = 1000
 // the interactive shell. Further commands wait in a queue.
 const maxReplJobs = 5
 
-// replForegroundCommands need the terminal for prompts or live output.
+// replForegroundCommands need the terminal for prompts.
 var replForegroundCommands = map[string]bool{
 	"config":  true,
-	"race":    true,
 	"upgrade": true,
 }
 
 // replJob is one cf command running, or waiting to run, in the background.
 type replJob struct {
-	id       int
-	argv     []string
-	label    string
-	started  time.Time
-	cmd      *exec.Cmd
-	stopping bool
+	id        int
+	argv      []string
+	label     string
+	started   time.Time
+	cmd       *exec.Cmd
+	stopping  bool
+	countdown string
 
 	// Parsed from the job's output so the summary can show the verdict.
 	lastStatus string
@@ -802,6 +802,9 @@ func (m *replModel) startJob(job *replJob) error {
 	// The child's stdout is a pipe, which makes fatih/color drop colors.
 	// CF_FORCE_COLOR keeps the output colored inside the shell.
 	cmd.Env = append(os.Environ(), "CF_FORCE_COLOR=1")
+	if jobCommand(job) == "race" {
+		cmd.Env = append(cmd.Env, "CF_REPL_RACE_COUNTDOWN=1")
+	}
 	if err = cmd.Start(); err != nil {
 		return err
 	}
@@ -886,23 +889,26 @@ func formatJobDuration(d time.Duration) string {
 	return fmt.Sprintf("%dm%02ds", int(d.Minutes()), int(d.Seconds())%60)
 }
 
-// jobsView renders the running jobs line shown at the bottom of the shell.
-func (m *replModel) jobsView() string {
-	if len(m.jobs) == 0 && len(m.jobQueue) == 0 {
-		return ""
-	}
+func (m *replModel) runningJobIDs() []int {
 	ids := make([]int, 0, len(m.jobs))
 	for id := range m.jobs {
 		ids = append(ids, id)
 	}
 	sort.Ints(ids)
+	return ids
+}
 
+// jobsView renders the running jobs line shown at the bottom of the shell.
+func (m *replModel) jobsView() string {
+	if len(m.jobs) == 0 && len(m.jobQueue) == 0 {
+		return ""
+	}
 	head := fmt.Sprintf("Jobs %d/%d", len(m.jobs), maxReplJobs)
 	if queued := len(m.jobQueue); queued > 0 {
 		head += fmt.Sprintf(" +%d queued", queued)
 	}
 	parts := []string{head}
-	for _, id := range ids {
+	for _, id := range m.runningJobIDs() {
 		job := m.jobs[id]
 		parts = append(parts, fmt.Sprintf("[%d] %v %v", id, shortJobLabel(job.label),
 			formatJobDuration(time.Since(job.started))))
@@ -1138,6 +1144,13 @@ func (m *replModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		job := m.jobs[msg.id]
 		text := msg.line
 		if job != nil {
+			if jobCommand(job) == "race" {
+				if remaining, ok := strings.CutPrefix(text, "Countdown: "); ok {
+					job.countdown = remaining
+					return m, nil
+				}
+				job.countdown = ""
+			}
 			job.trackLine(text)
 			// With several jobs the lines interleave; label them so the
 			// output can still be attributed to a command.
@@ -1194,6 +1207,13 @@ func (m *replModel) View() string {
 		lines = append(lines, replStatusStyle.Render(status))
 	} else {
 		lines = append(lines, replDimStyle.Render("Timer unavailable"))
+	}
+	for _, id := range m.runningJobIDs() {
+		job := m.jobs[id]
+		if job.countdown != "" && !job.stopping {
+			line := fmt.Sprintf("%s · [%d] %s", job.countdown, id, job.label)
+			lines = append(lines, replStatusStyle.Render(runewidth.Truncate(line, m.width-1, "…")))
+		}
 	}
 	if m.searching {
 		line := fmt.Sprintf("(reverse-i-search)`%v': %v", m.searchQuery, m.searchMatch())

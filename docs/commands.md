@@ -216,8 +216,8 @@ red), `cf test` reports the number of passed and failed samples (green when
 every sample passes), and other commands print `finished in <time>`. Colors of
 the job's own output are preserved.
 
-`config` and `upgrade` keep the terminal for prompts, and `race` keeps it for
-the live countdown. `submit` and `test` also keep the terminal when they
+`config` and `upgrade` keep the terminal for prompts. `race` runs in the
+background and updates its countdown below the timer. `submit` and `test` keep the terminal when they
 would ask which code file or language to use, and `sync` keeps it when local
 code would be overwritten. A background `submit` whose
 template language is not offered by the contest fails with the valid ids;

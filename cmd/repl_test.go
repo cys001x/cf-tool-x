@@ -315,8 +315,41 @@ func TestReplCommandClassification(t *testing.T) {
 	if replRunsInBackground([]string{"upgrade"}) {
 		t.Fatal("upgrade must keep the terminal")
 	}
-	if replRunsInBackground([]string{"race", "2297"}) {
-		t.Fatal("race must keep the terminal for the countdown")
+	if !replRunsInBackground([]string{"race", "2297"}) {
+		t.Fatal("race must allow input while counting down")
+	}
+}
+
+func TestReplRaceCountdownStaysInStatusView(t *testing.T) {
+	m := newTestReplModel(t)
+	m.jobs[3] = &replJob{id: 3, argv: []string{"race", "2297"}, label: "race 2297"}
+	m.jobs[4] = &replJob{id: 4, argv: []string{"race", "2298"}, label: "race 2298"}
+	m.input.SetValue("jobs")
+
+	m.Update(replJobLineMsg{id: 3, line: "Countdown: 00:00:02"})
+	m.Update(replJobLineMsg{id: 4, line: "Countdown: 01:00:00"})
+	m.Update(replJobLineMsg{id: 3, line: "Countdown: 00:00:01"})
+	view := m.View()
+	for _, want := range []string{"00:00:01 · [3] race 2297", "01:00:00 · [4] race 2298", "jobs"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("view missing %q: %q", want, view)
+		}
+	}
+	if strings.Contains(view, "00:00:02") || len(m.pendingOutput) != 0 {
+		t.Fatalf("old countdown escaped the status view: output=%q view=%q", m.pendingOutput, view)
+	}
+
+	m.Update(replJobLineMsg{id: 3, line: "Countdown: 00:00:00"})
+	m.Update(replJobLineMsg{id: 3, line: "Downloading A"})
+	if view := m.View(); strings.Contains(view, "00:00:00 · [3]") || !strings.Contains(view, "01:00:00 · [4]") {
+		t.Errorf("download should clear only its own countdown: %q", view)
+	}
+	if len(m.pendingOutput) != 1 || !strings.Contains(m.pendingOutput[0], "Downloading A") {
+		t.Errorf("download output = %q", m.pendingOutput)
+	}
+	m.Update(replJobDoneMsg{id: 4})
+	if strings.Contains(m.View(), "01:00:00 · [4]") {
+		t.Error("finished job left a countdown in the view")
 	}
 }
 

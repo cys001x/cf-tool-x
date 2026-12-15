@@ -8,17 +8,19 @@ import (
 
 func TestRaceCountdownOutput(t *testing.T) {
 	for _, tc := range []struct {
-		name        string
-		interactive bool
-		want        string
+		name         string
+		interactive  bool
+		shellUpdates bool
+		want         string
 	}{
-		{"terminal", true, "Countdown: 00:00:02\rCountdown: 00:00:01\rCountdown: 00:00:00\n"},
-		{"pipe", false, "Countdown: 00:00:02\n"},
+		{"terminal", true, false, "Countdown: 00:00:02\rCountdown: 00:00:01\rCountdown: 00:00:00\n"},
+		{"pipe", false, false, "Countdown: 00:00:02\n"},
+		{"shell job", false, true, "Countdown: 00:00:02\nCountdown: 00:00:01\nCountdown: 00:00:00\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out strings.Builder
 			var waited time.Duration
-			waitForRaceCountdown(&out, 2, tc.interactive, func(delay time.Duration) { waited += delay })
+			waitForRaceCountdown(&out, 2, tc.interactive, tc.shellUpdates, func(delay time.Duration) { waited += delay })
 			if got := out.String(); got != tc.want {
 				t.Errorf("countdown output = %q, want %q", got, tc.want)
 			}
