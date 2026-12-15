@@ -1,0 +1,30 @@
+package client
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestRaceCountdownOutput(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		interactive bool
+		want        string
+	}{
+		{"terminal", true, "Countdown: 00:00:02\rCountdown: 00:00:01\rCountdown: 00:00:00\n"},
+		{"pipe", false, "Countdown: 00:00:02\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out strings.Builder
+			var waited time.Duration
+			waitForRaceCountdown(&out, 2, tc.interactive, func(delay time.Duration) { waited += delay })
+			if got := out.String(); got != tc.want {
+				t.Errorf("countdown output = %q, want %q", got, tc.want)
+			}
+			if waited != 2*time.Second {
+				t.Errorf("countdown waited %v, want 2s", waited)
+			}
+		})
+	}
+}

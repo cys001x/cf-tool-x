@@ -9,7 +9,9 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -31,20 +33,21 @@ const replHistoryLimit = 1000
 // the interactive shell. Further commands wait in a queue.
 const maxReplJobs = 5
 
-// replForegroundCommands need the terminal to prompt (login menu, upgrade
-// confirmation), so they run with the TUI suspended instead of as jobs.
+// replForegroundCommands need the terminal for prompts or live output.
 var replForegroundCommands = map[string]bool{
 	"config":  true,
+	"race":    true,
 	"upgrade": true,
 }
 
 // replJob is one cf command running, or waiting to run, in the background.
 type replJob struct {
-	id      int
-	argv    []string
-	label   string
-	started time.Time
-	cmd     *exec.Cmd
+	id       int
+	argv     []string
+	label    string
+	started  time.Time
+	cmd      *exec.Cmd
+	stopping bool
 
 	// Parsed from the job's output so the summary can show the verdict.
 	lastStatus string
@@ -152,9 +155,9 @@ var (
 )
 
 // replCommandNames is the completion list of the interactive shell. It is the
-// top-level command list plus the timer commands that only exist in the shell.
+// top-level command list plus commands that only exist in the shell.
 func replCommandNames() []string {
-	names := []string{"start", "end", "pause", "q", "exit", "status"}
+	names := []string{"start", "end", "pause", "q", "exit", "status", "jobs", "kill"}
 	names = append(names, completionCommands...)
 	seen := map[string]bool{}
 	result := names[:0]
@@ -566,6 +569,15 @@ func (m *replModel) submit() tea.Cmd {
 		}
 		return tea.Sequence(echo, m.runTimerLine(args))
 	}
+	switch strings.ToLower(args[0]) {
+	case "jobs":
+		if len(args) != 1 {
+			return tea.Sequence(echo, tea.Println("Usage: jobs"))
+		}
+		return tea.Sequence(echo, tea.Println(m.listJobs()))
+	case "kill":
+		return tea.Sequence(echo, tea.Println(m.stopJob(args[1:])))
+	}
 	if forceBackground || replRunsInBackground(args) {
 		argv, err := monitorCfArgs(args)
 		if err != nil {
@@ -751,7 +763,7 @@ func (m *replModel) enqueueJob(args []string) tea.Cmd {
 	cmds := m.startQueuedJobs()
 	if _, running := m.jobs[job.id]; !running {
 		cmds = append(cmds, tea.Println(replDimStyle.Render(
-			fmt.Sprintf("job queued: %v", shortJobLabel(job.label)))))
+			fmt.Sprintf("job queued: [%d] %v", job.id, shortJobLabel(job.label)))))
 	}
 	return tea.Sequence(cmds...)
 }
@@ -807,6 +819,45 @@ func (m *replModel) startJob(job *replJob) error {
 	return nil
 }
 
+func (m *replModel) stopJob(args []string) string {
+	if len(args) != 1 {
+		return "Usage: kill <job-id>"
+	}
+	id, err := strconv.Atoi(args[0])
+	if err != nil || id < 0 {
+		return "Usage: kill <job-id>"
+	}
+	if job, ok := m.jobs[id]; ok {
+		if job.stopping {
+			return fmt.Sprintf("Job %d is already stopping.", id)
+		}
+		if err := job.cmd.Process.Kill(); err != nil {
+			return fmt.Sprintf("Could not stop job %d: %v", id, err)
+		}
+		job.stopping = true
+		return fmt.Sprintf("Stopping job %d (%s).", id, shortJobLabel(job.label))
+	}
+	for i, job := range m.jobQueue {
+		if job.id == id {
+			m.jobQueue = slices.Delete(m.jobQueue, i, i+1)
+			return fmt.Sprintf("Cancelled queued job %d (%s).", id, shortJobLabel(job.label))
+		}
+	}
+	return fmt.Sprintf("No running or queued job %d.", id)
+}
+
+func (m *replModel) listJobs() string {
+	summary := m.jobsView()
+	if summary == "" {
+		return "No running or queued jobs."
+	}
+	lines := []string{summary}
+	for _, job := range m.jobQueue {
+		lines = append(lines, fmt.Sprintf("[%d] %s (queued)", job.id, job.label))
+	}
+	return strings.Join(lines, "\n")
+}
+
 // killJobs stops every running job and drops the queue. It runs when the shell
 // exits: background work does not outlive the TUI.
 func (m *replModel) killJobs() {
@@ -853,7 +904,7 @@ func (m *replModel) jobsView() string {
 	parts := []string{head}
 	for _, id := range ids {
 		job := m.jobs[id]
-		parts = append(parts, fmt.Sprintf("%v %v", shortJobLabel(job.label),
+		parts = append(parts, fmt.Sprintf("[%d] %v %v", id, shortJobLabel(job.label),
 			formatJobDuration(time.Since(job.started))))
 	}
 	return strings.Join(parts, " · ")
@@ -885,6 +936,9 @@ func jobCommand(job *replJob) string {
 func jobDoneText(job *replJob, err error) string {
 	took := formatJobDuration(time.Since(job.started))
 	name := shortJobLabel(job.label)
+	if job.stopping {
+		return color.YellowString("[%d] %s stopped after %s", job.id, name, took)
+	}
 	if err != nil {
 		return color.RedString("✗ %v failed after %v: %v", name, took, err)
 	}

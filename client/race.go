@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"regexp"
 	"strconv"
 	"time"
@@ -11,7 +13,6 @@ import (
 	"github.com/cys001x/cf-tool-x/util"
 
 	"github.com/fatih/color"
-	ansi "github.com/k0kubun/go-ansi"
 )
 
 func findCountdown(body []byte) (int, error) {
@@ -24,6 +25,21 @@ func findCountdown(body []byte) (int, error) {
 	m, _ := strconv.Atoi(string(tmp[2]))
 	s, _ := strconv.Atoi(string(tmp[3]))
 	return h*60*60 + m*60 + s, nil
+}
+
+func waitForRaceCountdown(out io.Writer, count int, interactive bool, sleep func(time.Duration)) {
+	hourWidth := max(2, len(strconv.Itoa(count/3600)))
+	for {
+		fmt.Fprintf(out, "Countdown: %0*d:%02d:%02d", hourWidth, count/3600, count/60%60, count%60)
+		if !interactive || count == 0 {
+			fmt.Fprintln(out)
+			sleep(time.Duration(count) * time.Second)
+			return
+		}
+		sleep(time.Second)
+		count--
+		fmt.Fprint(out, "\r")
+	}
 }
 
 // RaceContest wait for contest starting
@@ -55,16 +71,7 @@ func (c *Client) RaceContest(info Info) (err error) {
 		if err != nil {
 			return err
 		}
-		color.Green("Countdown: ")
-		for count > 0 {
-			h := count / 60 / 60
-			m := count/60 - h*60
-			s := count - h*60*60 - m*60
-			fmt.Printf("%02d:%02d:%02d\n", h, m, s)
-			ansi.CursorUp(1)
-			count--
-			time.Sleep(time.Second)
-		}
+		waitForRaceCountdown(os.Stdout, count, stdoutIsTerminal(), time.Sleep)
 		time.Sleep(900 * time.Millisecond)
 	}
 

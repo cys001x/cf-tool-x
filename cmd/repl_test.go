@@ -1,7 +1,9 @@
 package cmd
 
 import (
+	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -313,6 +315,9 @@ func TestReplCommandClassification(t *testing.T) {
 	if replRunsInBackground([]string{"upgrade"}) {
 		t.Fatal("upgrade must keep the terminal")
 	}
+	if replRunsInBackground([]string{"race", "2297"}) {
+		t.Fatal("race must keep the terminal for the countdown")
+	}
 }
 
 func TestReplJobQueueLimit(t *testing.T) {
@@ -354,6 +359,59 @@ func TestReplJobTracksSubmitVerdict(t *testing.T) {
 	job.trackLine(" status: Wrong answer on test 2")
 	if got := jobDoneText(job, nil); !strings.Contains(got, "Wrong answer") {
 		t.Fatalf("summary = %q", got)
+	}
+}
+
+func TestReplStopJob(t *testing.T) {
+	if os.Getenv("CF_REPL_STOP_JOB_TEST") == "1" {
+		time.Sleep(time.Minute)
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	child := exec.CommandContext(ctx, exe, "-test.run=^TestReplStopJob$")
+	child.Env = append(os.Environ(), "CF_REPL_STOP_JOB_TEST=1")
+	if err := child.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waited := false
+	defer func() {
+		if !waited {
+			child.Process.Kill()
+			child.Wait()
+		}
+	}()
+
+	m := newTestReplModel(t)
+	active := &replJob{id: 3, label: "watch 2297a", cmd: child, started: time.Now()}
+	m.jobs[3] = active
+	m.jobQueue = []*replJob{{id: 4, label: "race 2297"}, {id: 5, label: "test 2297a"}}
+	for _, want := range []string{"[3] watch 2297a", "[4] race 2297 (queued)"} {
+		if !strings.Contains(m.listJobs(), want) {
+			t.Errorf("jobs list missing %q: %q", want, m.listJobs())
+		}
+	}
+	m.input.SetValue("kill 4")
+	m.submit()
+	if len(m.jobQueue) != 1 || m.jobQueue[0].id != 5 || m.jobs[3] != active {
+		t.Fatalf("kill 4 affected the wrong jobs: running=%v, queued=%v", m.jobs, m.jobQueue)
+	}
+	m.input.SetValue("kill 3")
+	m.submit()
+	if !active.stopping {
+		t.Fatal("running job was not marked as stopping")
+	}
+	err = child.Wait()
+	waited = true
+	if err == nil || ctx.Err() != nil {
+		t.Fatalf("job did not stop immediately: wait=%v, context=%v", err, ctx.Err())
+	}
+	if got := jobDoneText(active, err); !strings.Contains(got, "stopped") {
+		t.Errorf("stopped job summary = %q", got)
 	}
 }
 

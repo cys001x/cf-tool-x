@@ -204,8 +204,11 @@ they can be told apart; a single job prints without a prefix. The line at the
 bottom of the screen shows the running jobs:
 
 ```
-Jobs 2/5 · submit 1136a 12s · test 1136b 3s
+Jobs 2/5 · [0] submit 1136a 12s · [1] test 1136b 3s
 ```
+
+Type `jobs` to see running and queued jobs. Use `kill <job-id>` to stop a
+running job or remove a queued job while keeping the shell open.
 
 The summary printed when a job finishes depends on the command: `cf submit`
 reports the verdict (Accepted green, Wrong answer blue, any other verdict
@@ -213,8 +216,8 @@ red), `cf test` reports the number of passed and failed samples (green when
 every sample passes), and other commands print `finished in <time>`. Colors of
 the job's own output are preserved.
 
-`config` and `upgrade` prompt for input and keep running in the foreground
-with the TUI suspended. `submit` and `test` also keep the terminal when they
+`config` and `upgrade` keep the terminal for prompts, and `race` keeps it for
+the live countdown. `submit` and `test` also keep the terminal when they
 would ask which code file or language to use, and `sync` keeps it when local
 code would be overwritten. A background `submit` whose
 template language is not offered by the contest fails with the valid ids;
