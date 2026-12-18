@@ -1,0 +1,43 @@
+client/submit.go
+  edad2305ede30e9c 165-170,172,178,192-194,197,205-217,219-229,233
+client/watch_test.go
+  edad2305ede30e9c 1-53
+client/watch.go
+  edad2305ede30e9c 9-10,323-383,386-392,401,404-418,431-433
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "2c5f83631a982c6e2b7514c4adce96dd188c5072",
+  "prompts": {
+    "edad2305ede30e9c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df4705c9-1bc0-46e9-8137-49065593f74a",
+        "model": "deepseek-flash"
+      },
+      "human_author": "cys",
+      "messages": [],
+      "total_additions": 180,
+      "total_deletions": 20,
+      "accepted_lines": 179,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "client/watch_test.go": {
+          "additions": 53,
+          "accepted_lines": 53
+        },
+        "client/watch.go": {
+          "additions": 90,
+          "deletions": 7,
+          "accepted_lines": 89
+        },
+        "client/submit.go": {
+          "additions": 37,
+          "deletions": 13,
+          "accepted_lines": 37
+        }
+      }
+    }
+  }
+}
