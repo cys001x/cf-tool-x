@@ -162,14 +162,20 @@ func (c *Client) Submit(info Info, langID string, langExplicit bool, source stri
 
 	// Fetch the new submission id right away so the link can be printed before
 	// the verdict finishes, instead of after the watch loop.
-	if id, idErr := c.submissionIDAfterSubmit(info); idErr == nil {
+	var initial []Submission
+	subs, id, idErr := c.submissionIDAfterSubmit(info)
+	if idErr != nil && isThrottled(idErr) {
+		return idErr
+	}
+	if idErr == nil {
 		info.SubmissionID = id
+		initial = subs
 		if link, linkErr := info.SubmissionURL(c.host); linkErr == nil {
 			color.Green("Submission link: %v", link)
 		}
 	}
 
-	submissions, err := c.WatchSubmission(info, 1, true)
+	submissions, err := c.watchSubmission(info, 1, true, initial)
 	if err != nil {
 		return
 	}
@@ -183,11 +189,12 @@ func (c *Client) Submit(info Info, langID string, langExplicit bool, source stri
 
 // submissionIDAfterSubmit polls the "my submissions" page until it shows an id
 // different from the previously stored one, so a submit prints the new link
-// without waiting for the judge.
-func (c *Client) submissionIDAfterSubmit(info Info) (string, error) {
+// without waiting for the judge. It returns the polled snapshot too so the
+// watch loop does not fetch the same page again immediately.
+func (c *Client) submissionIDAfterSubmit(info Info) (submissions []Submission, id string, err error) {
 	URL, err := info.MySubmissionURL(c.host)
 	if err != nil {
-		return "", err
+		return nil, "", err
 	}
 
 	previous := ""
@@ -195,16 +202,33 @@ func (c *Client) submissionIDAfterSubmit(info Info) (string, error) {
 		previous = c.LastSubmission.SubmissionID
 	}
 
-	for i := 0; i < 6; i++ {
-		submissions, err := c.getSubmissions(URL, 1)
-		if err == nil && len(submissions) > 0 {
-			id := submissions[0].ParseID()
-			if id != "" && id != previous {
-				return id, nil
+	const attempts = 6
+	var throttle pollThrottle
+	for attempt := 0; attempt < attempts; {
+		submissions, err = c.getSubmissions(URL, 1)
+		if err != nil {
+			if wait, ok := throttle.next(err); ok {
+				color.Yellow("Codeforces throttled submissions polling: %v", err)
+				color.Yellow("Backing off for %v...", wait)
+				time.Sleep(wait)
+				continue
+			}
+			if !errors.Is(err, ErrNoSubmission) {
+				return nil, "", err
+			}
+		} else {
+			throttle.reset()
+			if len(submissions) > 0 {
+				if newID := submissions[0].ParseID(); newID != "" && newID != previous {
+					return submissions, newID, nil
+				}
 			}
 		}
-		time.Sleep(500 * time.Millisecond)
+		attempt++
+		if attempt < attempts {
+			time.Sleep(pollSubmissionDelay())
+		}
 	}
 
-	return "", errors.New("Cannot find the new submission")
+	return nil, "", errors.New("Cannot find the new submission")
 }

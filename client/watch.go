@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand"
+	"net/http"
 	"os"
 	"regexp"
 	"strconv"
@@ -318,8 +320,76 @@ func (c *Client) getSubmissions(URL string, n int) (submissions []Submission, er
 	return
 }
 
+// Submission polling cadence. Codeforces rate limits the "my submissions"
+// page and answers with HTTP 403 when it is polled too often, so polls are
+// spaced 2-3 seconds apart and retried with exponential backoff on throttle
+// responses.
+const (
+	pollSubmissionInterval = 2 * time.Second
+	pollSubmissionJitter   = time.Second
+	pollBackoffInitial     = 4 * time.Second
+	pollBackoffMax         = 30 * time.Second
+	pollThrottleRetries    = 4
+)
+
+// pollSubmissionDelay returns the normal wait between two submissions polls:
+// 2-3 seconds with jitter so the request cadence is not fixed.
+func pollSubmissionDelay() time.Duration {
+	return pollSubmissionInterval + time.Duration(rand.Int63n(int64(pollSubmissionJitter)))
+}
+
+// isThrottled reports whether err is a Codeforces rate-limit response
+// (HTTP 403 or 429) that polling should back off on.
+func isThrottled(err error) bool {
+	var status *HTTPStatusError
+	if !errors.As(err, &status) {
+		return false
+	}
+	return status.StatusCode == http.StatusForbidden || status.StatusCode == http.StatusTooManyRequests
+}
+
+// pollThrottle tracks exponential backoff after a throttled poll.
+type pollThrottle struct {
+	retries int
+	wait    time.Duration
+}
+
+// next returns the wait before retrying a throttled poll. ok is false when err
+// was not a throttle response or the retry budget is exhausted.
+func (t *pollThrottle) next(err error) (wait time.Duration, ok bool) {
+	if !isThrottled(err) {
+		t.reset()
+		return 0, false
+	}
+	if t.retries >= pollThrottleRetries {
+		return 0, false
+	}
+	if t.wait == 0 {
+		t.wait = pollBackoffInitial
+	}
+	wait = t.wait
+	t.retries++
+	t.wait *= 2
+	if t.wait > pollBackoffMax {
+		t.wait = pollBackoffMax
+	}
+	return wait, true
+}
+
+func (t *pollThrottle) reset() {
+	t.retries = 0
+	t.wait = 0
+}
+
 // WatchSubmission n is the number of submissions
 func (c *Client) WatchSubmission(info Info, n int, line bool) (submissions []Submission, err error) {
+	return c.watchSubmission(info, n, line, nil)
+}
+
+// watchSubmission polls until every watched submission is judged. initial is
+// an optional snapshot already fetched by the caller, so a fresh poll does
+// not hit the page twice in a row.
+func (c *Client) watchSubmission(info Info, n int, line bool, initial []Submission) (submissions []Submission, err error) {
 	URL, err := info.MySubmissionURL(c.host)
 	if err != nil {
 		return
@@ -328,11 +398,24 @@ func (c *Client) WatchSubmission(info Info, n int, line bool) (submissions []Sub
 	maxWidth := 0
 	first := true
 	last := ""
+	var throttle pollThrottle
 	for {
 		st := time.Now()
-		submissions, err = c.getSubmissions(URL, n)
-		if err != nil {
-			return
+		if initial != nil {
+			submissions = initial
+			initial = nil
+		} else {
+			submissions, err = c.getSubmissions(URL, n)
+			if err != nil {
+				if wait, ok := throttle.next(err); ok {
+					color.Yellow("Codeforces throttled submissions polling: %v", err)
+					color.Yellow("Backing off for %v...", wait)
+					time.Sleep(wait)
+					continue
+				}
+				return
+			}
+			throttle.reset()
 		}
 		display(submissions, info.ProblemID, first, &maxWidth, line, &last)
 		first = false
@@ -345,9 +428,9 @@ func (c *Client) WatchSubmission(info Info, n int, line bool) (submissions []Sub
 		if endCount == len(submissions) {
 			return
 		}
-		sub := time.Now().Sub(st)
-		if sub < time.Second {
-			time.Sleep(time.Duration(time.Second - sub))
+		sub := time.Since(st)
+		if delay := pollSubmissionDelay(); sub < delay {
+			time.Sleep(delay - sub)
 		}
 	}
 }
