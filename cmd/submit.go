@@ -41,6 +41,9 @@ func Submit() (err error) {
 	if err != nil {
 		return
 	}
+	if os.Getenv("CF_REPL_SUBMIT_VERDICT") == "1" {
+		fmt.Println(replVerdictPrefix + cln.LastVerdict)
+	}
 	printFailedSubmissionTests(cln, info)
 	recordSubmissionTimer(cln)
 	return

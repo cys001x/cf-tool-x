@@ -378,20 +378,39 @@ func TestReplJobQueueLimit(t *testing.T) {
 }
 
 func TestReplJobTracksSubmitVerdict(t *testing.T) {
-	job := &replJob{label: "submit 1136a", argv: []string{"submit", "1136a"}, started: time.Now()}
-	job.trackLine("\x1b[32m status: \x1b[32mAccepted\x1b[0m")
-	if job.lastStatus != "Accepted" {
-		t.Fatalf("lastStatus = %q, want Accepted", job.lastStatus)
+	for _, tc := range []struct{ status, verdict, mark string }{
+		{"\x1b[32mAccepted\x1b[0m", "OK", "✓"},
+		{"\x1b[32mHappy New Year!\x1b[0m", "OK", "✓"},
+		{"Pretests passed", "OK", "✓"},
+		{"Wrong answer on test 2", "WRONG_ANSWER", "✗"},
+		{"Not accepted", "TIME_LIMIT_EXCEEDED", "✗"},
+	} {
+		status := jobANSIReg.ReplaceAllString(tc.status, "")
+		t.Run(tc.verdict+"/"+status, func(t *testing.T) {
+			m := newTestReplModel(t)
+			job := &replJob{label: "submit 1866i", argv: []string{"submit", "1866i"}, started: time.Now()}
+			m.jobs[1] = job
+			m.Update(replJobLineMsg{id: 1, line: " status: Running on test 36"})
+			m.Update(replJobLineMsg{id: 1, line: " status: " + tc.status})
+			m.Update(replJobLineMsg{id: 1, line: replVerdictPrefix + tc.verdict})
+			m.Update(replJobLineMsg{id: 1, line: "      status: some test output"})
+			if len(m.pendingOutput) != 3 {
+				t.Fatalf("unexpected visible output: %q", m.pendingOutput)
+			}
+			got := jobANSIReg.ReplaceAllString(jobDoneText(job, nil), "")
+			want := tc.mark + " submit 1866i: " + status
+			if !strings.HasPrefix(got, want+" (") {
+				t.Fatalf("summary = %q, want prefix %q", got, want)
+			}
+		})
 	}
-	text := jobDoneText(job, nil)
-	if !strings.Contains(text, "submit 1136a") || !strings.Contains(text, "Accepted") {
-		t.Fatalf("summary = %q", text)
-	}
+}
 
-	job = &replJob{label: "submit 1136a", argv: []string{"submit", "1136a"}, started: time.Now()}
-	job.trackLine(" status: Wrong answer on test 2")
-	if got := jobDoneText(job, nil); !strings.Contains(got, "Wrong answer") {
-		t.Fatalf("summary = %q", got)
+func TestReplSubmitWithoutVerdict(t *testing.T) {
+	job := &replJob{label: "submit 1866i", argv: []string{"submit", "1866i"}, started: time.Now()}
+	job.trackLine(" status: \x1b[32mAccepted\x1b[0m")
+	if got := jobDoneText(job, nil); !strings.Contains(got, "verdict unavailable") {
+		t.Fatalf("summary without judge code = %q", got)
 	}
 }
 

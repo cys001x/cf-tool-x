@@ -33,6 +33,9 @@ const replHistoryLimit = 1000
 // the interactive shell. Further commands wait in a queue.
 const maxReplJobs = 5
 
+// Background submits send the judge code separately from the localized status.
+const replVerdictPrefix = "\x1ecf-verdict="
+
 // replForegroundCommands need the terminal for prompts.
 var replForegroundCommands = map[string]bool{
 	"config":  true,
@@ -51,6 +54,7 @@ type replJob struct {
 
 	// Parsed from the job's output so the summary can show the verdict.
 	lastStatus string
+	verdict    string
 	passed     int
 	failed     int
 }
@@ -802,8 +806,11 @@ func (m *replModel) startJob(job *replJob) error {
 	// The child's stdout is a pipe, which makes fatih/color drop colors.
 	// CF_FORCE_COLOR keeps the output colored inside the shell.
 	cmd.Env = append(os.Environ(), "CF_FORCE_COLOR=1")
-	if jobCommand(job) == "race" {
+	switch jobCommand(job) {
+	case "race":
 		cmd.Env = append(cmd.Env, "CF_REPL_RACE_COUNTDOWN=1")
+	case "submit":
+		cmd.Env = append(cmd.Env, "CF_REPL_SUBMIT_VERDICT=1")
 	}
 	if err = cmd.Start(); err != nil {
 		return err
@@ -950,17 +957,20 @@ func jobDoneText(job *replJob, err error) string {
 	}
 	switch jobCommand(job) {
 	case "submit":
-		if verdict := job.lastStatus; verdict != "" {
-			text := fmt.Sprintf("%v: %v (%v)", name, verdict, took)
-			lower := strings.ToLower(verdict)
-			switch {
-			case strings.Contains(lower, "accepted"):
-				return color.GreenString("✓ %v", text)
-			case strings.Contains(lower, "wrong"):
-				return color.New(color.FgBlue).Sprintf("✗ %v", text)
-			default:
-				return color.RedString("✗ %v", text)
-			}
+		status := job.lastStatus
+		if status == "" {
+			status = job.verdict
+		}
+		text := fmt.Sprintf("%v: %v (%v)", name, status, took)
+		switch job.verdict {
+		case "OK":
+			return color.GreenString("✓ %v", text)
+		case "WRONG_ANSWER":
+			return color.New(color.FgBlue).Sprintf("✗ %v", text)
+		case "":
+			return color.YellowString("%v: verdict unavailable (%v)", name, took)
+		default:
+			return color.RedString("✗ %v", text)
 		}
 	case "test":
 		if job.passed+job.failed > 0 {
@@ -1144,14 +1154,23 @@ func (m *replModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		job := m.jobs[msg.id]
 		text := msg.line
 		if job != nil {
-			if jobCommand(job) == "race" {
+			switch jobCommand(job) {
+			case "submit":
+				if verdict, ok := strings.CutPrefix(text, replVerdictPrefix); ok && job.verdict == "" {
+					job.verdict = verdict
+					return m, nil
+				}
+			case "race":
 				if remaining, ok := strings.CutPrefix(text, "Countdown: "); ok {
 					job.countdown = remaining
 					return m, nil
 				}
 				job.countdown = ""
 			}
-			job.trackLine(text)
+			// Failed-test details can contain arbitrary lines, including "status:".
+			if job.verdict == "" {
+				job.trackLine(text)
+			}
 			// With several jobs the lines interleave; label them so the
 			// output can still be attributed to a command.
 			if len(m.jobs) > 1 {
