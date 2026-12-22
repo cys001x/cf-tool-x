@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/net/html"
 
@@ -25,6 +27,37 @@ import (
 // imageTimeout bounds a single image download. Image hosts used by old blog
 // entries are often dead and would otherwise block the whole command.
 const imageTimeout = 20 * time.Second
+
+var statementFootnote = regexp.MustCompile(`\$\$\$\^\{(?:\\text\{[*∗]\}|\\ast|[*∗])\}\$\$\$`)
+
+// Codeforces uses a superscript with no base for footnote markers. Write it as
+// HTML so it can sit against the preceding word and render even at line start.
+func renderStatementFootnotes(text string) string {
+	var out strings.Builder
+	last := 0
+	for _, match := range statementFootnote.FindAllStringIndex(text, -1) {
+		start, end := match[0], match[1]
+		if (start > 0 && text[start-1] == '$') || (end < len(text) && text[end] == '$') {
+			continue // Leave display math alone.
+		}
+		out.WriteString(text[last:start])
+		if strings.Contains(text[start:end], "*") {
+			out.WriteString("<sup>*</sup>")
+		} else {
+			out.WriteString("<sup>∗</sup>")
+		}
+		next, _ := utf8.DecodeRuneInString(text[end:])
+		if unicode.IsLetter(next) || unicode.IsDigit(next) {
+			out.WriteByte(' ')
+		}
+		last = end
+	}
+	if last == 0 {
+		return text
+	}
+	out.WriteString(text[last:])
+	return out.String()
+}
 
 func nodeText(sel *goquery.Selection, visited map[*html.Node]bool) string {
 	var sb strings.Builder
@@ -76,7 +109,7 @@ func sectionText(sel *goquery.Selection, visited map[*html.Node]bool) string {
 		sb.WriteString("\n\n")
 	}
 	sel.Find(".section-title").Remove()
-	text := strings.TrimSpace(nodeText(sel, visited))
+	text := renderStatementFootnotes(strings.TrimSpace(nodeText(sel, visited)))
 	// collapse multiple blank lines
 	reg := regexp.MustCompile(`\n{3,}`)
 	text = reg.ReplaceAllString(text, "\n\n")

@@ -65,6 +65,8 @@ func TestWriteContentKeepsMathDelimitersTight(t *testing.T) {
 <div class="problem-statement">
   <div class="header"></div>
   <div><p>Given $$$n$$$ towns and $$$$$$a+b$$$$$$ pairs.</p></div>
+  <div><p>A subsequence$$$^{\text{∗}}$$$ of the string.</p>
+  <p>$$$^{\text{∗}}$$$A sequence with $$$A^{\text{∗}}$$$ and $$$10^4$$$.</p></div>
 </div>
 </html>`)
 
@@ -79,7 +81,10 @@ func TestWriteContentKeepsMathDelimitersTight(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := string(md)
-	for _, want := range []string{"$n$", "$$a+b$$"} {
+	for _, want := range []string{
+		"$n$", "$$a+b$$", "subsequence<sup>∗</sup> of the string",
+		"<sup>∗</sup> A sequence", `$A^{\text{∗}}$`, "$10^4$",
+	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
 		}
